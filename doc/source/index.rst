@@ -88,11 +88,22 @@ The problem files themselves may contain metadata in the form of a YAML
 frontmatter block. For markdown problems, this frontmatter consists of a line
 of three dashes, followed by a YAML block, followed by another line of three
 dashes. For LaTeX problems, the frontmatter consists of all lines at the top of
-the file that begin with :code:`%%`. The YAML frontmatter may contain two
-fields: :code:`tags` and :code:`source`. The :code:`tags` field is a list of
-strings, and the :code:`source` field is a string that describes the origin of
-the problem. For example, the frontmatter for a markdown problem might look
-like:
+the file that begin with :code:`%%`; the :code:`%%` and at most one space after
+it are removed from each line, and the rest is read as YAML, so indentation
+after the :code:`%%` and its space is kept and nested blocks work. The YAML frontmatter may
+contain three fields, all optional:
+
+- :code:`tags`: a list of strings.
+- :code:`source`: a string that describes the origin of the problem.
+- :code:`extra`: a mapping that practicebank ignores. It is reserved for other
+  tools that keep their own metadata in problem files (skill tags, say), so
+  their keys can never clash with keys practicebank adds later. Its contents
+  can be any YAML and are not checked (not even :code:`${...}` in strings is
+  touched); they are available as :code:`Problem.extra`. It must be a mapping
+  if given; an empty :code:`extra:` is the same as leaving it out.
+
+Any other top-level key is an error, so a typo like :code:`tag:` is caught.
+For example, the frontmatter for a markdown problem might look like:
 
 .. code:: yaml
 
@@ -109,6 +120,15 @@ The frontmatter for a LaTeX problem might look like:
 
     %% tags: ["algebra", "geometry"]
     %% source: "2023-wi-midterm_01"
+    %% extra:
+    %%   main_skills: [mst-prim-trace, mst-kruskal-trace]
+    %%   supporting_skills: []
+
+Because only one space after :code:`%%` is removed, write every top-level key
+as :code:`%% key:`. A line like :code:`%%  source:` (two spaces) among
+one-space lines is indented one column too far, and the problem fails to load
+with a YAML error. (If every line uses two spaces, the whole block is indented
+alike and still loads.)
 
 Configuration
 -------------

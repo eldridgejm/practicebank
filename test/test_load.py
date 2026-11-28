@@ -474,3 +474,171 @@ def test_raises_if_a_tag_is_configured_as_two_badges(tmpdir):
 
     with raises(exceptions.ConfigError):
         practicebank.io.load(root)
+
+
+# extra metadata -----------------------------------------------------------------------
+
+
+def _load_single_problem(tmpdir, format, contents):
+    root = pathlib.Path(tmpdir / "example")
+    example = Example(root)
+    example.write_problem("01", format, dedent(contents).strip())
+    example.write_config({"description": "A fine config.", "tagsets": []})
+    return practicebank.io.load(root).problems[0]
+
+
+def test_dsctex_problem_keeps_nested_extra_metadata(tmpdir):
+    problem = _load_single_problem(
+        tmpdir,
+        "dsctex",
+        r"""
+            %% tags: [minimum spanning trees, lecture-17]
+            %% extra:
+            %%   main_skills: [mst-prim-trace, mst-kruskal-trace]
+            %%   supporting_skills: []
+            %%   notes:
+            %%     difficulty: 3
+            %%     template: "${not interpolated}"
+            \begin{prob}
+                This is the first problem.
+            \end{prob}
+        """,
+    )
+
+    assert problem.tags == {"minimum spanning trees", "lecture-17"}
+    assert problem.extra == {
+        "main_skills": ["mst-prim-trace", "mst-kruskal-trace"],
+        "supporting_skills": [],
+        "notes": {"difficulty": 3, "template": "${not interpolated}"},
+    }
+    assert problem.contents.startswith(r"\begin{prob}")
+
+
+def test_gsmd_problem_keeps_nested_extra_metadata(tmpdir):
+    problem = _load_single_problem(
+        tmpdir,
+        "gsmd",
+        r"""
+            ---
+            tags: [minimum spanning trees]
+            extra:
+              main_skills: [mst-prim-trace]
+              supporting_skills:
+                - graph-basics
+            ---
+            This is the first problem.
+        """,
+    )
+
+    assert problem.tags == {"minimum spanning trees"}
+    assert problem.extra == {
+        "main_skills": ["mst-prim-trace"],
+        "supporting_skills": ["graph-basics"],
+    }
+    assert problem.contents == "This is the first problem."
+
+
+def test_extra_defaults_to_empty_dict(example_1):
+    pb = practicebank.io.load(example_1)
+    # with frontmatter (01, 02) and without (03, 04)
+    assert [p.extra for p in pb.problems] == [{}, {}, {}, {}]
+
+
+def test_empty_extra_block_is_empty_dict(tmpdir):
+    problem = _load_single_problem(
+        tmpdir,
+        "dsctex",
+        r"""
+            %% tags: [graph theory]
+            %% extra:
+            \begin{prob}
+                This is the first problem.
+            \end{prob}
+        """,
+    )
+    assert problem.extra == {}
+
+
+def test_problem_constructed_without_extra_has_empty_extra():
+    problem = practicebank.types.Problem(
+        contents="", format="gsmd", tags=set(), identifier="01", path=pathlib.Path(".")
+    )
+    assert problem.extra == {}
+
+
+def test_raises_if_extra_is_not_a_mapping(tmpdir):
+    with raises(exceptions.ProblemError):
+        _load_single_problem(
+            tmpdir,
+            "dsctex",
+            r"""
+                %% tags: [graph theory]
+                %% extra: [a, b]
+                \begin{prob}
+                    This is the first problem.
+                \end{prob}
+            """,
+        )
+
+
+def test_raises_on_unknown_key_next_to_extra(tmpdir):
+    with raises(exceptions.ProblemError):
+        _load_single_problem(
+            tmpdir,
+            "gsmd",
+            r"""
+                ---
+                tag: [graph theory]
+                extra:
+                  main_skills: []
+                ---
+                This is the first problem.
+            """,
+        )
+
+
+def test_dsctex_frontmatter_strips_only_one_space_after_percents(tmpdir):
+    # every line indented the same (two spaces): still valid YAML
+    problem = _load_single_problem(
+        tmpdir,
+        "dsctex",
+        r"""
+            %%  tags: [graph theory]
+            %%  source: 2023-wi-midterm_01
+            \begin{prob}
+                This is the first problem.
+            \end{prob}
+        """,
+    )
+    assert problem.tags == {"graph theory"}
+    assert problem.source == "2023-wi-midterm_01"
+
+
+def test_dsctex_frontmatter_without_space_after_percents(tmpdir):
+    problem = _load_single_problem(
+        tmpdir,
+        "dsctex",
+        r"""
+            %%tags: [graph theory]
+            \begin{prob}
+                This is the first problem.
+            \end{prob}
+        """,
+    )
+    assert problem.tags == {"graph theory"}
+
+
+def test_raises_if_dsctex_frontmatter_has_inconsistent_indentation(tmpdir):
+    # a line with two spaces after %% among lines with one is mis-indented YAML
+    with raises(exceptions.ProblemError):
+        _load_single_problem(
+            tmpdir,
+            "dsctex",
+            r"""
+                %% tags: [graph theory]
+                %%  source: 2023-wi-midterm_01
+                \begin{prob}
+                    This is the first problem.
+                \end{prob}
+            """,
+        )

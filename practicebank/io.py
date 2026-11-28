@@ -192,6 +192,13 @@ def _read_problem_metadata(metadata: str) -> dict:
     The YAML is validated and defaults are applied. If the YAML is invalid,
     a dictconfig.exceptions.ResolutionError is raised.
 
+    The top-level key ``extra`` is reserved for metadata that practicebank
+    ignores (other tools may store whatever they like there). Its value must
+    be a mapping (an empty ``extra:`` counts as ``{}``), but its contents are
+    not validated, and are passed through as YAML parsed them: they are kept
+    away from dictconfig, which would otherwise interpolate ``${...}`` in
+    strings.
+
     Parameters
     ----------
     metadata : str
@@ -200,10 +207,25 @@ def _read_problem_metadata(metadata: str) -> dict:
     Returns
     -------
     dict
-        The metadata dictionary.
+        The metadata dictionary, with keys ``tags``, ``source`` and ``extra``.
 
     """
-    metadata = yaml.safe_load(metadata)
+    try:
+        metadata = yaml.safe_load(metadata)
+    except yaml.YAMLError as exc:
+        raise dictconfig.exceptions.ResolutionError(f"Invalid YAML. {exc}", ())
+
+    extra = {}
+    if isinstance(metadata, dict) and "extra" in metadata:
+        metadata = dict(metadata)
+        extra = metadata.pop("extra")
+        if extra is None:
+            extra = {}
+        elif not isinstance(extra, dict):
+            raise dictconfig.exceptions.ResolutionError(
+                f"Expected a mapping, got {type(extra).__name__}.", ("extra",)
+            )
+
     schema = {
         "type": "dict",
         "optional_keys": {
@@ -222,7 +244,17 @@ def _read_problem_metadata(metadata: str) -> dict:
         },
     }
 
-    return dictconfig.resolve(metadata, schema)
+    resolved = dictconfig.resolve(metadata, schema)
+    resolved["extra"] = extra
+    return resolved
+
+
+def _strip_frontmatter_prefix(line: str) -> str:
+    """Removes the leading %% from a frontmatter line, and one space after it."""
+    line = line[2:]
+    if line.startswith(" "):
+        line = line[1:]
+    return line
 
 
 def _load_dsctex_problem(problem_directory: pathlib.Path) -> Problem:
@@ -257,8 +289,11 @@ def _load_dsctex_problem(problem_directory: pathlib.Path) -> Problem:
     lines = raw_source.splitlines()
 
     frontmatter_lines = itertools.takewhile(lambda line: line.startswith("%%"), lines)
-    # remove the leading %% from the frontmatter lines
-    frontmatter = "\n".join(line.lstrip("% ") for line in frontmatter_lines).strip()
+    # remove the leading %% and at most one space after it, so that the YAML
+    # keeps its indentation (and nested blocks, like extra:, work)
+    frontmatter = "\n".join(
+        _strip_frontmatter_prefix(line) for line in frontmatter_lines
+    ).strip("\n")
 
     if frontmatter:
         try:
@@ -272,6 +307,7 @@ def _load_dsctex_problem(problem_directory: pathlib.Path) -> Problem:
         metadata = {
             "tags": {},
             "source": None,
+            "extra": {},
         }
 
     latex_source = "\n".join(
@@ -284,6 +320,7 @@ def _load_dsctex_problem(problem_directory: pathlib.Path) -> Problem:
         path=problem_directory,
         tags=set(metadata["tags"]),
         source=metadata["source"],
+        extra=metadata["extra"],
         format="dsctex",
     )
 
@@ -343,6 +380,7 @@ def _load_gsmd_problem(problem_directory: pathlib.Path) -> Problem:
         metadata = {
             "tags": {},
             "source": None,
+            "extra": {},
         }
         markdown_source = raw_source
 
@@ -352,6 +390,7 @@ def _load_gsmd_problem(problem_directory: pathlib.Path) -> Problem:
         path=problem_directory,
         tags=set(metadata["tags"]),
         source=metadata["source"],
+        extra=metadata["extra"],
         format="gsmd",
     )
 

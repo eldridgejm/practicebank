@@ -13,6 +13,9 @@ class Problem(typing.NamedTuple):
     identifier: str
     path: pathlib.Path
     source: typing.Optional[str] = None
+    # metadata under the frontmatter's reserved ``extra`` key; practicebank
+    # ignores it
+    extra: typing.Dict[str, typing.Any] = {}
 
 
 class TagSet(typing.NamedTuple):
