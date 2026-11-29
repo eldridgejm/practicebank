@@ -4,6 +4,7 @@ import json
 import pathlib
 from textwrap import dedent
 
+import yaml
 from pytest import fixture, raises
 
 from util import Example
@@ -43,8 +44,9 @@ def bank(tmpdir):
         dedent(
             r"""
             %% tags: [recursion]
+            %% main_skills: [rec-trace]
+            %% supporting_skills: [rec-base-case]
             %% extra:
-            %%   main_skills: [rec-trace]
             %%   note: ${not interpolated}
             \begin{prob}
                 What is $f(3)$, \textbf{exactly}? See \mintinline{python}{f}.
@@ -168,7 +170,7 @@ def test_top_level_lists_counts_and_tagsets(bank, tmpdir):
     }
 
 
-def test_problem_has_url_tags_tagsets_and_extra(bank, tmpdir):
+def test_problem_has_url_tags_tagsets_and_skills(bank, tmpdir):
     out = pathlib.Path(tmpdir / "out")
     build(bank, out)
     p = _load(out)["problems"][0]
@@ -180,67 +182,50 @@ def test_problem_has_url_tags_tagsets_and_extra(bank, tmpdir):
     )
     assert p["tags"] == ["recursion"]
     assert p["tagsets"] == ["quiz-01", "midterm-01"]
-    assert p["extra"] == {"main_skills": ["rec-trace"], "note": "${not interpolated}"}
+    assert p["main_skills"] == ["rec-trace"]
+    assert p["supporting_skills"] == ["rec-base-case"]
 
 
-def test_statement_and_solution_are_markdown_with_math_left_in(bank, tmpdir):
+def test_extra_is_left_out_by_default(bank, tmpdir):
     out = pathlib.Path(tmpdir / "out")
     build(bank, out)
-    p = _load(out)["problems"][0]
+    assert "extra" not in _load(out)["problems"][0]
+    assert "not interpolated" not in (out / "problems.json").read_text()
 
-    assert p["statement"] == (
-        "What is $f(3)$, **exactly**? See `f`.\n\n"
-        "```python\ndef f(n):\n    return n\n```"
+
+def test_extra_is_included_with_export_extra(bank, tmpdir):
+    (bank / "practicebank.yaml").write_text(
+        yaml.dump(_config(base_url="https://example.com/practice/", export_extra=True))
     )
-    assert p["solution"] == "It is $3$.\n\n$$f(3) = 3$$"
-    assert "<" not in json.dumps(p)
+    out = pathlib.Path(tmpdir / "out")
+    build(bank, out)
+    assert _load(out)["problems"][0]["extra"] == {"note": "${not interpolated}"}
 
 
-def test_choices_are_listed_with_the_correct_ones(bank, tmpdir):
+def test_problems_are_indexed_without_their_text(bank, tmpdir):
+    out = pathlib.Path(tmpdir / "out")
+    build(bank, out)
+    problems = _load(out)["problems"]
+
+    assert [p["number"] for p in problems] == ["01", "02", "03", "04"]
+    for p in problems:
+        assert set(p) <= {"number", "url", "tags", "tagsets", "main_skills", "supporting_skills"}
+    # neither statements nor solutions nor choices
+    text = (out / "problems.json").read_text()
+    assert "fastest" not in text
+    assert "Mergesort" not in text
+
+
+def test_keys_with_no_value_are_left_out(bank, tmpdir):
     out = pathlib.Path(tmpdir / "out")
     build(bank, out)
     p = _load(out)["problems"][1]
-
-    assert p["statement"] == "Which is fastest?"
-    assert p["choices"] == {
-        "type": "multiple choice",
-        "options": {"A": "Bubble sort", "B": "Mergesort"},
-        "correct": ["B"],
+    assert p == {
+        "number": "02",
+        "url": "https://example.com/practice/midterm-01.html#:~:text=Problem%20%2302",
+        "tags": ["sorting"],
+        "tagsets": ["midterm-01"],
     }
-    assert p["solution"] == "Mergesort."
-
-
-def test_parts_are_listed_separately(bank, tmpdir):
-    out = pathlib.Path(tmpdir / "out")
-    build(bank, out)
-    p = _load(out)["problems"][2]
-
-    assert p["statement"] == "Consider an array."
-    assert p["parts"] == [
-        {"statement": "Is it sorted?", "solution": "No."},
-        {
-            "statement": "Which apply?",
-            "choices": {
-                "type": "select all",
-                "options": {"A": "Has $n$ elements", "B": "Is an array", "C": "Is a tree"},
-                "correct": ["A", "B"],
-            },
-        },
-    ]
-
-
-def test_images_have_absolute_urls(bank, tmpdir):
-    out = pathlib.Path(tmpdir / "out")
-    build(bank, out)
-    p = _load(out)["problems"][3]
-
-    assert p["statement"] == (
-        "Look at the figure.\n\n"
-        "![](https://example.com/practice/images/04/figure.png)\n\n"
-        "How many nodes?"
-    )
-    assert p["solution"] == "5"
-    assert (out / "images" / "04" / "figure.png").exists()
 
 
 def test_base_url_argument_overrides_config(bank, tmpdir):
@@ -249,8 +234,8 @@ def test_base_url_argument_overrides_config(bank, tmpdir):
     data = _load(out)
 
     assert data["tagsets"][0]["url"] == "http://127.0.0.1:8000/practice/quiz-01.html"
-    assert "http://127.0.0.1:8000/practice/images/04/figure.png" in (
-        data["problems"][3]["statement"]
+    assert data["problems"][0]["url"].startswith(
+        "http://127.0.0.1:8000/practice/quiz-01.html"
     )
 
 

@@ -642,3 +642,63 @@ def test_raises_if_dsctex_frontmatter_has_inconsistent_indentation(tmpdir):
                 \end{prob}
             """,
         )
+
+
+# skills -------------------------------------------------------------------------------
+
+
+def test_dsctex_problem_reads_skills(tmpdir):
+    problem = _load_single_problem(
+        tmpdir,
+        "dsctex",
+        r"""
+            %% tags: [minimum spanning trees]
+            %% main_skills: [mst-prim-trace, mst-kruskal-trace]
+            %% supporting_skills: [graph-basics]
+            \begin{prob}
+                This is the first problem.
+            \end{prob}
+        """,
+    )
+
+    assert problem.main_skills == ["mst-prim-trace", "mst-kruskal-trace"]
+    assert problem.supporting_skills == ["graph-basics"]
+    assert problem.extra == {}
+
+
+def test_gsmd_problem_reads_skills(tmpdir):
+    problem = _load_single_problem(
+        tmpdir,
+        "gsmd",
+        r"""
+            ---
+            main_skills:
+              - mst-prim-trace
+            ---
+            This is the first problem.
+        """,
+    )
+
+    assert problem.main_skills == ["mst-prim-trace"]
+    assert problem.supporting_skills == []
+
+
+def test_skills_default_to_empty(example_1):
+    pb = practicebank.io.load(example_1)
+    # with frontmatter (01, 02) and without (03, 04)
+    assert [list(p.main_skills) for p in pb.problems] == [[], [], [], []]
+    assert [list(p.supporting_skills) for p in pb.problems] == [[], [], [], []]
+
+
+def test_raises_if_skills_are_not_a_list_of_strings(tmpdir):
+    with raises(practicebank.exceptions.ProblemError):
+        _load_single_problem(
+            tmpdir,
+            "gsmd",
+            r"""
+                ---
+                main_skills: {mst: prim}
+                ---
+                This is the first problem.
+            """,
+        )

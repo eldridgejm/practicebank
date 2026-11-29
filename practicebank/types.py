@@ -13,6 +13,10 @@ class Problem(typing.NamedTuple):
     identifier: str
     path: pathlib.Path
     source: typing.Optional[str] = None
+    # the skills the problem tests: the ones it is mainly about, and the ones it
+    # also uses
+    main_skills: typing.Sequence[str] = ()
+    supporting_skills: typing.Sequence[str] = ()
     # metadata under the frontmatter's reserved ``extra`` key; practicebank
     # ignores it
     extra: typing.Dict[str, typing.Any] = {}
@@ -68,6 +72,9 @@ class Config(typing.NamedTuple):
     # the URL at which the built site is served, for absolute URLs in
     # problems.json and in the prompt card
     base_url: typing.Optional[str] = None
+    # whether problems.json includes each problem's extra metadata, which may be
+    # private, so it is left out unless asked for
+    export_extra: bool = False
     prompt_card: typing.Optional[PromptCard] = None
 
 

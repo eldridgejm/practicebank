@@ -718,50 +718,6 @@ def _render_inline_tag_link_list(tags, relative_path_to_root="."):
     )
 
 
-def _parse_problem(
-    problem: Problem, output: pathlib.Path, relative_path_to_root: str = "."
-) -> panprob.ast.Problem:
-    """Parses a problem into panprob's AST, ready to render.
-
-    Its code files are read in, and its images are copied to
-    ``images/<identifier>/`` in the output directory, with their paths rewritten to
-    be relative to ``relative_path_to_root``.
-
-    Raises
-    ------
-    panprob.exceptions.ParseError
-        If the problem can't be parsed.
-
-    """
-
-    def transform_path(relpath: str):
-        return str(
-            pathlib.Path(relative_path_to_root)
-            / "images"
-            / problem.identifier
-            / relpath
-        )
-
-    parser = {
-        "gsmd": panprob.parsers.gsmd.parse,
-        "dsctex": functools.partial(
-            panprob.parsers.dsctex.parse,
-            environment_converters=_DSCTEX_ENVIRONMENT_CONVERTERS,
-        ),
-    }[problem.format]
-
-    tree = parser(problem.contents)
-    tree = _add_solution_to_true_false(tree)
-    tree = panprob.postprocessors.subsume_code(tree, problem.path)
-    tree = panprob.postprocessors.copy_images(
-        tree,
-        problem.path,
-        output / "images" / problem.identifier,
-        transform_path=transform_path,
-    )
-    return tree
-
-
 def _render_problem(
     problem: Problem,
     output: pathlib.Path,
@@ -791,8 +747,32 @@ def _render_problem(
 
     """
 
+    def transform_path(relpath: str):
+        return str(
+            pathlib.Path(relative_path_to_root)
+            / "images"
+            / problem.identifier
+            / relpath
+        )
+
     def _render_with_panprob():
-        tree = _parse_problem(problem, output, relative_path_to_root)
+        parser = {
+            "gsmd": panprob.parsers.gsmd.parse,
+            "dsctex": functools.partial(
+                panprob.parsers.dsctex.parse,
+                environment_converters=_DSCTEX_ENVIRONMENT_CONVERTERS,
+            ),
+        }[problem.format]
+
+        tree = parser(problem.contents)
+        tree = _add_solution_to_true_false(tree)
+        tree = panprob.postprocessors.subsume_code(tree, problem.path)
+        tree = panprob.postprocessors.copy_images(
+            tree,
+            problem.path,
+            output / "images" / problem.identifier,
+            transform_path=transform_path,
+        )
         return panprob.renderers.html.render(
             tree, overrides=_node_renderer_overrides(default_code_language)
         )
@@ -1093,16 +1073,8 @@ def build(
     for tag in _all_tags(practice_bank):
         _write_tag_page(practice_bank, tag, output, template=template)
 
-    trees = {}
-    for problem in practice_bank.problems:
-        try:
-            trees[problem.identifier] = _parse_problem(problem, output)
-        except panprob.exceptions.ParseError as exc:
-            raise exceptions.ProblemError(problem.identifier, str(exc))
-
     _export.write_problems_json(
         practice_bank,
-        trees,
         output,
         base_url=base_url,
         tagset_tags=lambda ts: _tagset_tags(practice_bank, ts),

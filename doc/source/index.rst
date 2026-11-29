@@ -91,12 +91,15 @@ dashes. For LaTeX problems, the frontmatter consists of all lines at the top of
 the file that begin with :code:`%%`; the :code:`%%` and at most one space after
 it are removed from each line, and the rest is read as YAML, so indentation
 after the :code:`%%` and its space is kept and nested blocks work. The YAML frontmatter may
-contain three fields, all optional:
+contain five fields, all optional:
 
 - :code:`tags`: a list of strings.
 - :code:`source`: a string that describes the origin of the problem.
+- :code:`main_skills`: a list of strings, the skills the problem is mainly
+  about, and :code:`supporting_skills`: a list of strings, the skills it also
+  uses. They are listed in :code:`problems.json`; the pages don't show them.
 - :code:`extra`: a mapping that practicebank ignores. It is reserved for other
-  tools that keep their own metadata in problem files (skill tags, say), so
+  tools that keep their own metadata in problem files, so
   their keys can never clash with keys practicebank adds later. Its contents
   can be any YAML and are not checked (not even :code:`${...}` in strings is
   touched); they are available as :code:`Problem.extra`. It must be a mapping
@@ -120,9 +123,10 @@ The frontmatter for a LaTeX problem might look like:
 
     %% tags: ["algebra", "geometry"]
     %% source: "2023-wi-midterm_01"
+    %% main_skills: [mst-prim-trace, mst-kruskal-trace]
+    %% supporting_skills: [graph-basics]
     %% extra:
-    %%   main_skills: [mst-prim-trace, mst-kruskal-trace]
-    %%   supporting_skills: []
+    %%   difficulty: 3
 
 Because only one space after :code:`%%` is removed, write every top-level key
 as :code:`%% key:`. A line like :code:`%%  source:` (two spaces) among
@@ -150,6 +154,9 @@ which are optional:
   :code:`https://example.com/practice`), used for absolute URLs in
   :code:`problems.json` and the prompt card. :code:`--base-url` on the command
   line overrides it. Without either, those URLs are relative to the site's root.
+- :code:`export_extra`: whether :code:`problems.json` includes each problem's
+  :code:`extra`. Defaults to :code:`false`, since :code:`extra` may hold notes
+  that shouldn't be public.
 - :code:`prompt_card`: A card at the top of each tagset page with a prompt for
   students to copy. See `Prompt card`_.
 
@@ -219,10 +226,12 @@ problems.json
 -------------
 
 Besides the pages, :code:`practicebank build` (standalone or
-:code:`--fragment`) writes :code:`problems.json`: the whole practice bank in one
-file, for programs to read, such as an AI assistant that quizzes a student from
-it. It is kept compact: problems are markdown, not HTML, and nothing is repeated.
-Each top-level key is on its own line, and so is each problem.
+:code:`--fragment`) writes :code:`problems.json`: an index of the practice bank
+in one file, for programs to read, such as an AI assistant that picks problems
+for a student to practice. It lists where each problem is, the topics it covers
+(its tags) and the skills it tests, but not the problem itself: no statements,
+choices or solutions. Each top-level key is on its own
+line, and so is each problem.
 
 At the top level:
 
@@ -242,22 +251,12 @@ Each problem has:
   per-problem anchors).
 - :code:`tags`, including badge tags, and :code:`tagsets`: the identifiers of
   the tagsets it appears on.
-- :code:`extra`: its frontmatter's :code:`extra`, as it is.
-- :code:`statement` and :code:`solution`: markdown. Math is left as LaTeX, in
-  :code:`$...$` and :code:`$$...$$`; code is fenced, with its language (or
-  :code:`default_code_language`); images are :code:`![](url)`, with absolute
-  URLs given a base URL. The contents of inline response boxes are left out of
-  the statement (shown as :code:`____`) and given at the start of the solution.
-- :code:`choices`, for a multiple-choice, select-all or true/false question:
-  its :code:`type` (:code:`"multiple choice"`, :code:`"select all"` or
-  :code:`"true/false"`), its :code:`options`, lettered :code:`A`, :code:`B`, ...
-  in order, and the letters of the :code:`correct` ones (left out if none is
-  marked).
-- :code:`parts`, for a problem with subproblems: each part's
-  :code:`statement`, :code:`choices` and :code:`solution`, in order. The
-  problem's own :code:`statement` is then the text before the parts.
+- :code:`main_skills` and :code:`supporting_skills`: the skills it tests, from
+  its frontmatter.
+- :code:`extra`: its frontmatter's :code:`extra`, as it is, but only if
+  :code:`export_extra` is true in the configuration.
 
-Keys with no value (e.g. a problem with no solution) are left out.
+Keys with no value (e.g. a problem with no tags) are left out.
 
 Prompt card
 -----------
@@ -271,10 +270,10 @@ button that copies it:
     base_url: https://example.com/practice
     prompt_card:
       title: Studying with AI
-      text: Paste this into ChatGPT or Claude to be quizzed on these problems.
+      text: Paste this into ChatGPT or Claude to get help practicing these problems.
       prompt: >-
-        Read {base_url}/ai-tutor.md and follow its instructions to quiz me for
-        {tagset_title}, using the problems in {problems_url}.
+        Read {base_url}/ai-tutor.md and follow its instructions to help me
+        practice for {tagset_title}, picking problems from {problems_url}.
 
 :code:`prompt` is required, and is filled in for each page; its placeholders
 are :code:`{tagset_title}`, :code:`{tagset_identifier}`, :code:`{tagset_url}`,

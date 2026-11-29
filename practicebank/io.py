@@ -134,6 +134,7 @@ def _load_config(path: pathlib.Path) -> Config:
                 "default": None,
             },
             "base_url": {"type": "string", "nullable": True, "default": None},
+            "export_extra": {"type": "boolean", "default": False},
             "prompt_card": {
                 "type": "dict",
                 "nullable": True,
@@ -223,6 +224,7 @@ def _load_config(path: pathlib.Path) -> Config:
 
     return Config(
         base_url=config["base_url"],
+        export_extra=config["export_extra"],
         prompt_card=prompt_card,
         description=config["description"],
         tagsets=tagsets,
@@ -255,7 +257,8 @@ def _read_problem_metadata(metadata: str) -> dict:
     Returns
     -------
     dict
-        The metadata dictionary, with keys ``tags``, ``source`` and ``extra``.
+        The metadata dictionary, with keys ``tags``, ``source``, ``main_skills``,
+        ``supporting_skills`` and ``extra``.
 
     """
     try:
@@ -288,6 +291,16 @@ def _read_problem_metadata(metadata: str) -> dict:
                 "type": "string",
                 "nullable": True,
                 "default": None,
+            },
+            "main_skills": {
+                "type": "list",
+                "element_schema": {"type": "string"},
+                "default": [],
+            },
+            "supporting_skills": {
+                "type": "list",
+                "element_schema": {"type": "string"},
+                "default": [],
             },
         },
     }
@@ -355,6 +368,8 @@ def _load_dsctex_problem(problem_directory: pathlib.Path) -> Problem:
         metadata = {
             "tags": {},
             "source": None,
+            "main_skills": [],
+            "supporting_skills": [],
             "extra": {},
         }
 
@@ -368,6 +383,8 @@ def _load_dsctex_problem(problem_directory: pathlib.Path) -> Problem:
         path=problem_directory,
         tags=set(metadata["tags"]),
         source=metadata["source"],
+        main_skills=list(metadata["main_skills"]),
+        supporting_skills=list(metadata["supporting_skills"]),
         extra=metadata["extra"],
         format="dsctex",
     )
@@ -428,6 +445,8 @@ def _load_gsmd_problem(problem_directory: pathlib.Path) -> Problem:
         metadata = {
             "tags": {},
             "source": None,
+            "main_skills": [],
+            "supporting_skills": [],
             "extra": {},
         }
         markdown_source = raw_source
@@ -438,6 +457,8 @@ def _load_gsmd_problem(problem_directory: pathlib.Path) -> Problem:
         path=problem_directory,
         tags=set(metadata["tags"]),
         source=metadata["source"],
+        main_skills=list(metadata["main_skills"]),
+        supporting_skills=list(metadata["supporting_skills"]),
         extra=metadata["extra"],
         format="gsmd",
     )
