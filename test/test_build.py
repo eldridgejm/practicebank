@@ -482,3 +482,44 @@ def test_filter_label_can_be_configured(tmpdir):
         "Show only the &lt;hardest&gt; problems 🌶️</span>"
     ) in html
     assert "🌶️ only" not in html
+
+
+def test_correct_choices_are_marked(tmpdir):
+    root = pathlib.Path(tmpdir) / "bank"
+    example = Example(root)
+    example.write_config(
+        {"tagsets": [{"identifier": "all", "title": "All", "description": "", "tags": "__ALL__"}]}
+    )
+    example.write_problem(
+        "01",
+        "dsctex",
+        dedent(
+            r"""
+            %% tags: [sorting]
+            \begin{prob}
+                Which is fastest?
+                \begin{choices}
+                    \choice Bubble sort
+                    \correctchoice Mergesort
+                \end{choices}
+
+                Which are sorts?
+                \begin{choices}[rectangle]
+                    \correctchoice Quicksort
+                    \choice Binary search
+                    \correctchoice Heapsort
+                \end{choices}
+            \end{prob}
+            """
+        ).strip(),
+    )
+    out = pathlib.Path(tmpdir / "out")
+    build(root, out)
+    html = (out / "all.html").read_text()
+
+    # one radio group in its own form, as panprob renders it
+    assert '<div class="multiple-choices"><form><div class="choice"><label>' in html
+    assert '<div class="choice" data-correct><label><input name="choice" class="choice" type="radio" /><p>Mergesort</p>' in html
+    assert '<div class="choice"><label><input name="choice" class="choice" type="radio" /><p>Bubble sort</p>' in html
+    assert html.count('type="checkbox"') == 3
+    assert html.count("data-correct") == 3

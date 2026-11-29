@@ -649,6 +649,29 @@ def _keep_math_with_punctuation(html: str) -> str:
     )
 
 
+def _render_choices(node, render_child, kind: str) -> str:
+    """Renders a multiple-choice or select-all area, as panprob does, but with each
+    correct choice marked by a ``data-correct`` attribute.
+
+    The mark lets a page's scripts check a student's answer (the solution, which says
+    the same, is on the page anyway). Radio buttons are in a ``<form>`` of their own,
+    so that each question's buttons form one group.
+
+    """
+    choices = []
+    for child in node.children:
+        contents = "\n".join(render_child(c) for c in child.children)
+        correct = " data-correct" if child.correct else ""
+        choices.append(
+            f'<div class="choice"{correct}><label><input name="choice" class="choice" '
+            f'type="{kind}" />{contents}</label></div>'
+        )
+    contents = "\n".join(choices)
+    if kind == "radio":
+        return f'<div class="multiple-choices"><form>{contents}</form></div>'
+    return f'<div class="multiple-select">{contents}</div>'
+
+
 def _node_renderer_overrides(default_code_language: typing.Optional[str] = None) -> dict:
     """The renderers that replace panprob's for some nodes."""
     return {
@@ -656,6 +679,8 @@ def _node_renderer_overrides(default_code_language: typing.Optional[str] = None)
             _render_code_node, default_language=default_code_language
         ),
         panprob.ast.AlignMath: _render_align_math_node,
+        panprob.ast.MultipleChoice: functools.partial(_render_choices, kind="radio"),
+        panprob.ast.MultipleSelect: functools.partial(_render_choices, kind="checkbox"),
     }
 
 

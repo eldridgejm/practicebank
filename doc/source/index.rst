@@ -49,6 +49,10 @@ default configurations:
 - Code blocks are written as :code:`<pre class="code"><code
   class="language-python">...</code></pre>`, with the problem's language.
 
+Each correct option of a multiple-choice or select-all question is marked with
+a :code:`data-correct` attribute on its :code:`<div class="choice">`, so that a
+host page's scripts can check a student's answer.
+
 Pages that contain problems include a small :code:`<style>` block, scoped to
 practicebank's classes, that places each multiple-choice option on the same
 line as its radio button or checkbox.
