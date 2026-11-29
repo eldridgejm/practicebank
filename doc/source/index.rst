@@ -281,15 +281,21 @@ are :code:`{tagset_title}`, :code:`{tagset_identifier}`, :code:`{tagset_url}`,
 :code:`{problems_url}` and :code:`{base_url}` (without a trailing slash).
 Write a literal brace as :code:`{{` or :code:`}}`. :code:`title` and
 :code:`text` (HTML, like a tagset's description) are optional;
-:code:`button_label` defaults to "Copy prompt", and :code:`show_label` to "Show
-prompt".
+:code:`button_label` defaults to "Copy prompt", and :code:`show_label` and
+:code:`hide_label` to "Show prompt" and "Hide prompt".
 
-The prompt is collapsed under a "Show prompt" toggle (a :code:`<details>`), so
-the card shows only its title, text and button until the student opens it; the
-button copies the prompt either way. The card is drawn in translucent grays over the page's own colors, so it suits
-light and dark themes, and is an :code:`<aside class="practicebank-prompt-card">`
-for a host site to restyle. Without JavaScript, the button is hidden and the
-prompt can still be shown, selected and copied.
+The card is a tinted strip with an icon, the title and text, a button that
+copies the prompt, and a toggle that shows it below the strip; the prompt is
+hidden until the student shows it. It is an
+:code:`<aside class="practicebank-prompt-card">`. Its colors are translucent,
+over the page's own background and text color, so it suits light and dark
+themes; a host site can change its accent color by setting
+:code:`--practicebank-prompt-accent` on it (and the button's text color with
+:code:`--practicebank-prompt-accent-text`, and the icon's with
+:code:`--practicebank-prompt-icon`). On a narrow page, the buttons move to a
+row of their own. Without JavaScript, the
+buttons are hidden and the prompt is shown, so it can still be selected and
+copied.
 
 
 Indices and tables

@@ -327,71 +327,121 @@ def _render_problem_list(
 
 # prompt card =========================================================================
 
-# the card at the top of each tagset page with a prompt to copy (see PromptCard).
-# its colors are translucent grays on the page's own background and text color, so
-# it suits light and dark pages alike. The prompt itself is collapsed in a
-# <details> ("Show prompt"); the Copy button copies it without opening it. The
-# button starts out hidden and the script reveals it, so without JavaScript the
-# prompt is still there to open and select.
+# the card at the top of each tagset page with a prompt to copy (see PromptCard):
+# a tinted strip with an icon, the title and text, a "Copy prompt" button and a
+# "Show prompt" toggle; the prompt itself is shown below the strip only when it is
+# toggled. Its colors are translucent, over the page's own background and text
+# color, so it suits light and dark pages alike; a host can change the accent with
+# --practicebank-prompt-accent (the button's text with
+# --practicebank-prompt-accent-text, and the icon's color with
+# --practicebank-prompt-icon). Without JavaScript, the buttons are hidden
+# and the prompt is shown, so it can still be selected and copied: the script
+# hides the prompt and reveals the buttons.
 _PROMPT_CARD_STYLES = dedent(
     """
     <style>
     .practicebank-prompt-card {
-        margin: 1.5em 0; padding: 0.9em 1.1em; border-radius: 8px;
-        border: 1px solid rgba(128, 128, 128, 0.35);
-        background: rgba(128, 128, 128, 0.07);
+        --practicebank-prompt-accent: #4f46e5;
+        --practicebank-prompt-accent-text: #fff;
+        margin: 1.5em 0;
     }
-    .practicebank-prompt-card-title { margin: 0 0 0.35em; font-weight: 600; }
-    .practicebank-prompt-card-text { margin: 0 0 0.75em; }
-    .practicebank-prompt-row {
-        display: flex; flex-wrap: wrap; gap: 0.5em 1em; align-items: flex-start;
+    .practicebank-prompt-strip {
+        display: flex; gap: 0.9em; align-items: center; padding: 0.9em 1em; border-radius: 12px;
+        background: color-mix(in srgb, var(--practicebank-prompt-accent) 9%, transparent);
     }
-    /* reset what a host theme may give every <details> (a box, padding) */
-    .practicebank-prompt-details {
-        flex: 1 1 14em; min-width: 0;
-        margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+    .practicebank-prompt-icon {
+        flex: none; display: grid; place-items: center; width: 2.25em; height: 2.25em;
+        border-radius: 10px;
+        color: var(--practicebank-prompt-icon, var(--practicebank-prompt-accent));
+        background: color-mix(in srgb, var(--practicebank-prompt-accent) 14%, transparent);
     }
-    .practicebank-prompt-details > summary {
-        margin: 0; padding: 0.45em 0; border: 0; background: none;
-        cursor: pointer; font-size: 0.9em; font-weight: inherit; line-height: 1.3;
-        width: max-content; opacity: 0.8;
+    .practicebank-prompt-icon svg { width: 1.3em; height: 1.3em; }
+    .practicebank-prompt-body { flex: 1; min-width: 0; }
+    .practicebank-prompt-card .practicebank-prompt-card-title {
+        margin: 0; font-weight: 650; line-height: 1.35;
     }
-    .practicebank-prompt-details > summary:hover { opacity: 1; }
-    .practicebank-prompt {
-        margin: 0.4em 0 0; padding: 0.55em 0.75em; border-radius: 6px;
+    .practicebank-prompt-card .practicebank-prompt-card-text {
+        margin: 0.1em 0 0; font-size: 0.9em; line-height: 1.45; opacity: 0.8;
+    }
+    .practicebank-prompt-actions {
+        flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2em;
+    }
+    .practicebank-prompt-actions[hidden] { display: none; }
+    .practicebank-prompt-copy {
+        display: inline-flex; align-items: center; gap: 0.4em; margin: 0;
+        padding: 0.45em 0.85em; border: 0; border-radius: 8px; cursor: pointer;
+        background: var(--practicebank-prompt-accent);
+        color: var(--practicebank-prompt-accent-text);
+        font: inherit; font-size: 0.9em; font-weight: 600; line-height: 1.3;
+    }
+    .practicebank-prompt-copy:hover { filter: brightness(1.1); }
+    .practicebank-prompt-copy svg { width: 1.05em; height: 1.05em; flex: none; }
+    .practicebank-prompt-toggle {
+        margin: 0; padding: 0.1em 0; border: 0; background: none; cursor: pointer;
+        color: inherit; opacity: 0.65; font: inherit; font-size: 0.85em; font-weight: 500;
+    }
+    .practicebank-prompt-toggle:hover { opacity: 0.9; text-decoration: underline; }
+    .practicebank-prompt-copy:focus-visible, .practicebank-prompt-toggle:focus-visible {
+        outline: 2px solid var(--practicebank-prompt-accent); outline-offset: 2px;
+    }
+    .practicebank-prompt-card .practicebank-prompt {
+        margin: 0.5em 0 0; padding: 0.55em 0.75em; border-radius: 8px;
         border: 1px solid rgba(128, 128, 128, 0.3); background: rgba(128, 128, 128, 0.06);
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 0.85em; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+        font-size: 0.85em; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
         user-select: all; -webkit-user-select: all;
     }
-    .practicebank-prompt-copy {
-        flex: none; margin: 0; padding: 0.45em 0.9em; border-radius: 6px; cursor: pointer;
-        border: 1px solid rgba(128, 128, 128, 0.45); background: rgba(128, 128, 128, 0.12);
-        color: inherit; font: inherit; font-size: 0.9em; line-height: 1.3;
+    .practicebank-prompt-card .practicebank-prompt[hidden] { display: none; }
+    /* on a narrow page, the buttons get a row of their own, under the text */
+    @media (max-width: 36em) {
+        .practicebank-prompt-strip { flex-wrap: wrap; align-items: flex-start; }
+        .practicebank-prompt-body { flex: 1 1 0; }
+        .practicebank-prompt-actions {
+            flex: 1 0 100%; flex-direction: row; align-items: center; gap: 1em;
+            padding-left: 3.15em;
+        }
     }
-    .practicebank-prompt-copy:hover { background: rgba(128, 128, 128, 0.22); }
-    .practicebank-prompt-copy[hidden] { display: none; }
     </style>
     """
 ).strip()
+
+_PROMPT_CARD_ICON = (
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+    '<path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9L12 2.5z'
+    'M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9L19 15z"/></svg>'
+)
+
+_PROMPT_COPY_ICON = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<rect x="9" y="9" width="12" height="12" rx="2"/>'
+    '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+)
 
 _PROMPT_CARD_SCRIPT = dedent(
     r"""
     <script>
     (function () {
         document.querySelectorAll(".practicebank-prompt-card").forEach(function (card) {
+            var actions = card.querySelector(".practicebank-prompt-actions");
             var button = card.querySelector(".practicebank-prompt-copy");
+            var label = button && button.querySelector("span");
+            var toggle = card.querySelector(".practicebank-prompt-toggle");
             var prompt = card.querySelector(".practicebank-prompt");
-            if (!button || !prompt) { return; }
-            var label = button.textContent;
+            if (!actions || !button || !label || !toggle || !prompt) { return; }
+            var copyLabel = label.textContent;
+            var showLabel = toggle.textContent;
+            var hideLabel = toggle.dataset.hideLabel || "Hide prompt";
             var timer = null;
+
             function done(text) {
-                button.textContent = text;
+                label.textContent = text;
                 clearTimeout(timer);
-                timer = setTimeout(function () { button.textContent = label; }, 2000);
+                timer = setTimeout(function () { label.textContent = copyLabel; }, 2000);
             }
             function fallback() {
-                // select the prompt, and copy it the old way
+                // show and select the prompt, and copy it the old way
+                setShown(true);
                 var range = document.createRange();
                 range.selectNodeContents(prompt);
                 var selection = window.getSelection();
@@ -401,6 +451,12 @@ _PROMPT_CARD_SCRIPT = dedent(
                 try { ok = document.execCommand("copy"); } catch (e) {}
                 done(ok ? "Copied!" : "Press Ctrl+C / ⌘C");
             }
+            function setShown(shown) {
+                prompt.hidden = !shown;
+                toggle.textContent = shown ? hideLabel : showLabel;
+                toggle.setAttribute("aria-expanded", String(shown));
+            }
+
             button.addEventListener("click", function () {
                 var text = prompt.textContent;
                 if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -411,7 +467,10 @@ _PROMPT_CARD_SCRIPT = dedent(
                     fallback();
                 }
             });
-            button.hidden = false;
+            toggle.addEventListener("click", function () { setShown(prompt.hidden); });
+
+            setShown(false);
+            actions.hidden = false;
         });
     })();
     </script>
@@ -433,24 +492,37 @@ def _render_prompt_card(
         problems_url=_export.url_for(base_url, "problems.json"),
         base_url=(base_url or "").rstrip("/"),
     ).strip()
-    parts = [_PROMPT_CARD_STYLES, '<aside class="practicebank-prompt-card">']
+    prompt_id = f"practicebank-prompt-{tagset.identifier}"
+
+    body = []
     if card.title:
-        parts.append(f'<p class="practicebank-prompt-card-title">{card.title}</p>')
+        body.append(f'<p class="practicebank-prompt-card-title">{card.title}</p>')
     if card.text:
-        parts.append(f'<p class="practicebank-prompt-card-text">{card.text}</p>')
-    parts += [
-        '<div class="practicebank-prompt-row">',
-        f'<button type="button" class="practicebank-prompt-copy" hidden>'
-        f"{html.escape(card.button_label)}</button>",
-        '<details class="practicebank-prompt-details">',
-        f"<summary>{html.escape(card.show_label)}</summary>",
-        f'<p class="practicebank-prompt">{html.escape(prompt)}</p>',
-        "</details>",
-        "</div>",
-        "</aside>",
-        _PROMPT_CARD_SCRIPT,
-    ]
-    return "\n".join(parts)
+        body.append(f'<p class="practicebank-prompt-card-text">{card.text}</p>')
+
+    return "\n".join(
+        [
+            _PROMPT_CARD_STYLES,
+            '<aside class="practicebank-prompt-card">',
+            '<div class="practicebank-prompt-strip">',
+            f'<div class="practicebank-prompt-icon">{_PROMPT_CARD_ICON}</div>',
+            '<div class="practicebank-prompt-body">',
+            *body,
+            "</div>",
+            '<div class="practicebank-prompt-actions" hidden>',
+            f'<button type="button" class="practicebank-prompt-copy">{_PROMPT_COPY_ICON}'
+            f"<span>{html.escape(card.button_label)}</span></button>",
+            f'<button type="button" class="practicebank-prompt-toggle" '
+            f'aria-controls="{prompt_id}" aria-expanded="true" '
+            f'data-hide-label="{html.escape(card.hide_label)}">'
+            f"{html.escape(card.show_label)}</button>",
+            "</div>",
+            "</div>",
+            f'<p class="practicebank-prompt" id="{prompt_id}">{html.escape(prompt)}</p>',
+            "</aside>",
+            _PROMPT_CARD_SCRIPT,
+        ]
+    )
 
 
 # utility functions ====================================================================

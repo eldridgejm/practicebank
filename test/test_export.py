@@ -309,11 +309,12 @@ def test_prompt_card_is_on_tagset_pages_with_the_prompt_filled_in(tmpdir):
         "with https://example.com/practice/problems.json and "
         "https://example.com/practice/guide.md &amp; &lt;friends&gt;."
     ) in html
-    assert 'class="practicebank-prompt-copy" hidden>Copy prompt</button>' in html
-    # the prompt is collapsed until the student opens it
-    details = html[html.index('<details class="practicebank-prompt-details">') :]
-    assert details.index("<summary>Show prompt</summary>") < details.index("Quiz me for")
-    assert "<details open" not in html
+    assert "<span>Copy prompt</span></button>" in html
+    assert ">Show prompt</button>" in html
+    # the buttons start out hidden, and the prompt shown, for pages without
+    # JavaScript; the script hides the prompt and shows the buttons
+    assert '<div class="practicebank-prompt-actions" hidden>' in html
+    assert '<p class="practicebank-prompt" id="practicebank-prompt-midterm-01">' in html
 
     # the card comes after the description and before the tags
     assert html.index("Midterm 01 practice.") < html.index("practicebank-prompt-card\"")
