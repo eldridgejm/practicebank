@@ -45,33 +45,52 @@ def _drop_empty(d: dict) -> dict:
     return {k: v for k, v in d.items() if v not in (None, "", [], {})}
 
 
-def _export_problem(
-    pb: PracticeBank,
-    problem: Problem,
-    base_url: typing.Optional[str],
-) -> dict:
-    tagsets = [
+def tagsets_of(pb: PracticeBank, problem: Problem) -> typing.List[str]:
+    """The identifiers of the tagsets a problem appears on, in config order."""
+    return [
         ts.identifier
         for ts in pb.config.tagsets.values()
         if ts.tags == "__ALL__" or problem.tags.intersection(ts.tags)
     ]
 
+
+def problem_url(
+    pb: PracticeBank, problem: Problem, base_url: typing.Optional[str]
+) -> typing.Optional[str]:
+    """Where a problem is on the site.
+
+    The page of the first tagset that has it (or of its first tag, if no tagset
+    has it), with a text fragment that scrolls to it.
+
+    """
+    tagsets = tagsets_of(pb, problem)
     if tagsets:
         page = _tagset_page(pb.config.tagsets[tagsets[0]])
     elif problem.tags:
         page = _tag_page(sorted(problem.tags)[0])
     else:
-        page = None
+        return None
+    return url_for(base_url, page) + _TEXT_FRAGMENT.format(identifier=problem.identifier)
 
+
+def problem_file(problem: Problem) -> str:
+    """The path of a problem's markdown file, relative to the site's root."""
+    return f"problems/{problem.identifier}.md"
+
+
+def _export_problem(
+    pb: PracticeBank,
+    problem: Problem,
+    base_url: typing.Optional[str],
+) -> dict:
     entry = {
         "number": problem.identifier,
-        "url": (
-            url_for(base_url, page) + _TEXT_FRAGMENT.format(identifier=problem.identifier)
-            if page
-            else None
+        "url": problem_url(pb, problem, base_url),
+        "file": (
+            url_for(base_url, problem_file(problem)) if pb.config.problem_files else None
         ),
         "tags": sorted(problem.tags),
-        "tagsets": tagsets,
+        "tagsets": tagsets_of(pb, problem),
         "main_skills": list(problem.main_skills),
         "supporting_skills": list(problem.supporting_skills),
         "extra": problem.extra if pb.config.export_extra else None,

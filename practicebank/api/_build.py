@@ -11,7 +11,7 @@ from textwrap import dedent, indent
 
 from .. import io, exceptions
 from ..types import PracticeBank, TagSet, Problem, Badge, PromptCard
-from . import _export
+from . import _export, _markdown
 
 import panprob
 
@@ -718,6 +718,50 @@ def _render_inline_tag_link_list(tags, relative_path_to_root="."):
     )
 
 
+def _parse_problem(
+    problem: Problem, output: pathlib.Path, relative_path_to_root: str = "."
+) -> panprob.ast.Problem:
+    """Parses a problem into panprob's AST, ready to render.
+
+    Its code files are read in, and its images are copied to
+    ``images/<identifier>/`` in the output directory, with their paths rewritten to
+    be relative to ``relative_path_to_root``.
+
+    Raises
+    ------
+    panprob.exceptions.ParseError
+        If the problem can't be parsed.
+
+    """
+
+    def transform_path(relpath: str):
+        return str(
+            pathlib.Path(relative_path_to_root)
+            / "images"
+            / problem.identifier
+            / relpath
+        )
+
+    parser = {
+        "gsmd": panprob.parsers.gsmd.parse,
+        "dsctex": functools.partial(
+            panprob.parsers.dsctex.parse,
+            environment_converters=_DSCTEX_ENVIRONMENT_CONVERTERS,
+        ),
+    }[problem.format]
+
+    tree = parser(problem.contents)
+    tree = _add_solution_to_true_false(tree)
+    tree = panprob.postprocessors.subsume_code(tree, problem.path)
+    tree = panprob.postprocessors.copy_images(
+        tree,
+        problem.path,
+        output / "images" / problem.identifier,
+        transform_path=transform_path,
+    )
+    return tree
+
+
 def _render_problem(
     problem: Problem,
     output: pathlib.Path,
@@ -747,32 +791,8 @@ def _render_problem(
 
     """
 
-    def transform_path(relpath: str):
-        return str(
-            pathlib.Path(relative_path_to_root)
-            / "images"
-            / problem.identifier
-            / relpath
-        )
-
     def _render_with_panprob():
-        parser = {
-            "gsmd": panprob.parsers.gsmd.parse,
-            "dsctex": functools.partial(
-                panprob.parsers.dsctex.parse,
-                environment_converters=_DSCTEX_ENVIRONMENT_CONVERTERS,
-            ),
-        }[problem.format]
-
-        tree = parser(problem.contents)
-        tree = _add_solution_to_true_false(tree)
-        tree = panprob.postprocessors.subsume_code(tree, problem.path)
-        tree = panprob.postprocessors.copy_images(
-            tree,
-            problem.path,
-            output / "images" / problem.identifier,
-            transform_path=transform_path,
-        )
+        tree = _parse_problem(problem, output, relative_path_to_root)
         return panprob.renderers.html.render(
             tree, overrides=_node_renderer_overrides(default_code_language)
         )
@@ -1072,6 +1092,26 @@ def build(
 
     for tag in _all_tags(practice_bank):
         _write_tag_page(practice_bank, tag, output, template=template)
+
+    if practice_bank.config.problem_files:
+        trees = {}
+        for problem in practice_bank.problems:
+            try:
+                trees[problem.identifier] = _parse_problem(problem, output)
+            except panprob.exceptions.ParseError as exc:
+                raise exceptions.ProblemError(problem.identifier, str(exc))
+        _markdown.write_problem_files(
+            practice_bank.problems,
+            trees,
+            output,
+            # the AST's image paths are relative to the root of the site
+            image_url=lambda problem, path: _export.url_for(base_url, path),
+            page_urls={
+                p.identifier: _export.problem_url(practice_bank, p, base_url)
+                for p in practice_bank.problems
+            },
+            default_code_language=practice_bank.config.default_code_language,
+        )
 
     _export.write_problems_json(
         practice_bank,

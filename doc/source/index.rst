@@ -157,6 +157,9 @@ which are optional:
 - :code:`export_extra`: whether :code:`problems.json` includes each problem's
   :code:`extra`. Defaults to :code:`false`, since :code:`extra` may hold notes
   that shouldn't be public.
+- :code:`problem_files`: whether to write each problem as a markdown file,
+  :code:`problems/<identifier>.md`. Defaults to :code:`false`. See
+  `Problem files`_.
 - :code:`prompt_card`: A card at the top of each tagset page with a prompt for
   students to copy. See `Prompt card`_.
 
@@ -253,10 +256,35 @@ Each problem has:
   the tagsets it appears on.
 - :code:`main_skills` and :code:`supporting_skills`: the skills it tests, from
   its frontmatter.
+- :code:`file`: the URL of its markdown file, if :code:`problem_files` is true
+  (see `Problem files`_).
 - :code:`extra`: its frontmatter's :code:`extra`, as it is, but only if
   :code:`export_extra` is true in the configuration.
 
 Keys with no value (e.g. a problem with no tags) are left out.
+
+Problem files
+-------------
+
+With :code:`problem_files: true`, :code:`practicebank build` also writes each
+problem as a small markdown file, :code:`problems/<identifier>.md`, for a
+program (such as an AI tutor) to read one problem at a time without fetching a
+whole page of problems. Each file has:
+
+- a heading, :code:`# Problem #190`, and a list of the problem's tags, skills
+  and where it is on the site;
+- :code:`## Problem`: its statement. Multiple-choice, select-all and true/false
+  options follow it, lettered :code:`**A.**`, :code:`**B.**`, ..., after "Choose
+  one.", "Choose all that apply." or "True or false?". A problem with parts has
+  its shared setup, then :code:`### Part 1`, :code:`### Part 2`, ...;
+- :code:`## Solution`: its solution, with the correct choices first
+  ("Correct: B"), and a :code:`### Part N` for each part.
+
+The text is markdown: math is left as LaTeX, in :code:`$...$` and
+:code:`$$...$$`; code is fenced, with its language (or
+:code:`default_code_language`); and images are :code:`![](url)`, with absolute
+URLs given a base URL. The contents of inline response boxes are left out of
+the statement (shown as :code:`____`) and given at the start of the solution.
 
 Prompt card
 -----------

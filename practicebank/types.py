@@ -75,6 +75,8 @@ class Config(typing.NamedTuple):
     # whether problems.json includes each problem's extra metadata, which may be
     # private, so it is left out unless asked for
     export_extra: bool = False
+    # whether to write each problem as a markdown file, problems/<identifier>.md
+    problem_files: bool = False
     prompt_card: typing.Optional[PromptCard] = None
 
 

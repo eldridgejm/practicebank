@@ -135,6 +135,7 @@ def _load_config(path: pathlib.Path) -> Config:
             },
             "base_url": {"type": "string", "nullable": True, "default": None},
             "export_extra": {"type": "boolean", "default": False},
+            "problem_files": {"type": "boolean", "default": False},
             "prompt_card": {
                 "type": "dict",
                 "nullable": True,
@@ -225,6 +226,7 @@ def _load_config(path: pathlib.Path) -> Config:
     return Config(
         base_url=config["base_url"],
         export_extra=config["export_extra"],
+        problem_files=config["problem_files"],
         prompt_card=prompt_card,
         description=config["description"],
         tagsets=tagsets,
