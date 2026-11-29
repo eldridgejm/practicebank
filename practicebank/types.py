@@ -53,7 +53,8 @@ class PromptCard(typing.NamedTuple):
     prompt: str
     title: typing.Optional[str] = None
     text: typing.Optional[str] = None
-    button_label: str = "Copy"
+    button_label: str = "Copy prompt"
+    show_label: str = "Show prompt"
 
 
 class Config(typing.NamedTuple):

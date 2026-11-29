@@ -142,7 +142,8 @@ def _load_config(path: pathlib.Path) -> Config:
                 "optional_keys": {
                     "title": {"type": "string", "nullable": True, "default": None},
                     "text": {"type": "string", "nullable": True, "default": None},
-                    "button_label": {"type": "string", "default": "Copy"},
+                    "button_label": {"type": "string", "default": "Copy prompt"},
+                    "show_label": {"type": "string", "default": "Show prompt"},
                 },
             },
             "tagsets": {

@@ -280,13 +280,16 @@ button that copies it:
 are :code:`{tagset_title}`, :code:`{tagset_identifier}`, :code:`{tagset_url}`,
 :code:`{problems_url}` and :code:`{base_url}` (without a trailing slash).
 Write a literal brace as :code:`{{` or :code:`}}`. :code:`title` and
-:code:`text` (HTML, like a tagset's description) are optional, and
-:code:`button_label` defaults to "Copy".
+:code:`text` (HTML, like a tagset's description) are optional;
+:code:`button_label` defaults to "Copy prompt", and :code:`show_label` to "Show
+prompt".
 
-The card is drawn in translucent grays over the page's own colors, so it suits
+The prompt is collapsed under a "Show prompt" toggle (a :code:`<details>`), so
+the card shows only its title, text and button until the student opens it; the
+button copies the prompt either way. The card is drawn in translucent grays over the page's own colors, so it suits
 light and dark themes, and is an :code:`<aside class="practicebank-prompt-card">`
 for a host site to restyle. Without JavaScript, the button is hidden and the
-prompt can still be selected and copied.
+prompt can still be shown, selected and copied.
 
 
 Indices and tables

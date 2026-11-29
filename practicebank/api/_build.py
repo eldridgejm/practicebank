@@ -329,8 +329,10 @@ def _render_problem_list(
 
 # the card at the top of each tagset page with a prompt to copy (see PromptCard).
 # its colors are translucent grays on the page's own background and text color, so
-# it suits light and dark pages alike. The Copy button starts out hidden and the
-# script reveals it, so without JavaScript the prompt is still there to select.
+# it suits light and dark pages alike. The prompt itself is collapsed in a
+# <details> ("Show prompt"); the Copy button copies it without opening it. The
+# button starts out hidden and the script reveals it, so without JavaScript the
+# prompt is still there to open and select.
 _PROMPT_CARD_STYLES = dedent(
     """
     <style>
@@ -341,9 +343,22 @@ _PROMPT_CARD_STYLES = dedent(
     }
     .practicebank-prompt-card-title { margin: 0 0 0.35em; font-weight: 600; }
     .practicebank-prompt-card-text { margin: 0 0 0.75em; }
-    .practicebank-prompt-row { display: flex; gap: 0.6em; align-items: flex-start; }
+    .practicebank-prompt-row {
+        display: flex; flex-wrap: wrap; gap: 0.5em 1em; align-items: flex-start;
+    }
+    /* reset what a host theme may give every <details> (a box, padding) */
+    .practicebank-prompt-details {
+        flex: 1 1 14em; min-width: 0;
+        margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+    }
+    .practicebank-prompt-details > summary {
+        margin: 0; padding: 0.45em 0; border: 0; background: none;
+        cursor: pointer; font-size: 0.9em; font-weight: inherit; line-height: 1.3;
+        width: max-content; opacity: 0.8;
+    }
+    .practicebank-prompt-details > summary:hover { opacity: 1; }
     .practicebank-prompt {
-        flex: 1; min-width: 0; margin: 0; padding: 0.55em 0.75em; border-radius: 6px;
+        margin: 0.4em 0 0; padding: 0.55em 0.75em; border-radius: 6px;
         border: 1px solid rgba(128, 128, 128, 0.3); background: rgba(128, 128, 128, 0.06);
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 0.85em; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -356,7 +371,6 @@ _PROMPT_CARD_STYLES = dedent(
     }
     .practicebank-prompt-copy:hover { background: rgba(128, 128, 128, 0.22); }
     .practicebank-prompt-copy[hidden] { display: none; }
-    @media (max-width: 30em) { .practicebank-prompt-row { flex-direction: column; } }
     </style>
     """
 ).strip()
@@ -426,9 +440,12 @@ def _render_prompt_card(
         parts.append(f'<p class="practicebank-prompt-card-text">{card.text}</p>')
     parts += [
         '<div class="practicebank-prompt-row">',
-        f'<p class="practicebank-prompt">{html.escape(prompt)}</p>',
         f'<button type="button" class="practicebank-prompt-copy" hidden>'
         f"{html.escape(card.button_label)}</button>",
+        '<details class="practicebank-prompt-details">',
+        f"<summary>{html.escape(card.show_label)}</summary>",
+        f'<p class="practicebank-prompt">{html.escape(prompt)}</p>',
+        "</details>",
         "</div>",
         "</aside>",
         _PROMPT_CARD_SCRIPT,
