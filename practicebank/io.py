@@ -8,7 +8,7 @@ import yaml
 
 import dictconfig
 
-from .types import PracticeBank, Config, TagSet, Problem, Badge
+from .types import PracticeBank, Config, TagSet, Problem, Badge, PromptCard
 from .exceptions import Error, ConfigError, ProblemError
 
 
@@ -83,6 +83,24 @@ def _make_tagset(tagset: dict) -> TagSet:
     )
 
 
+def _fill_prompt(
+    prompt: str,
+    tagset_title: str,
+    tagset_identifier: str,
+    tagset_url: str,
+    problems_url: str,
+    base_url: str,
+) -> str:
+    """Fills in the placeholders of a prompt card's prompt."""
+    return prompt.format(
+        tagset_title=tagset_title,
+        tagset_identifier=tagset_identifier,
+        tagset_url=tagset_url,
+        problems_url=problems_url,
+        base_url=base_url,
+    )
+
+
 def _load_config(path: pathlib.Path) -> Config:
     """Reads a configuration file from disk.
 
@@ -114,6 +132,18 @@ def _load_config(path: pathlib.Path) -> Config:
                 "type": "string",
                 "nullable": True,
                 "default": None,
+            },
+            "base_url": {"type": "string", "nullable": True, "default": None},
+            "prompt_card": {
+                "type": "dict",
+                "nullable": True,
+                "default": None,
+                "required_keys": {"prompt": {"type": "string"}},
+                "optional_keys": {
+                    "title": {"type": "string", "nullable": True, "default": None},
+                    "text": {"type": "string", "nullable": True, "default": None},
+                    "button_label": {"type": "string", "default": "Copy"},
+                },
             },
             "tagsets": {
                 "type": "list",
@@ -175,7 +205,23 @@ def _load_config(path: pathlib.Path) -> Config:
             path, f"Tag(s) {', '.join(sorted(duplicates))} configured as more than one badge."
         )
 
+    prompt_card = None
+    if config["prompt_card"] is not None:
+        prompt_card = PromptCard(**config["prompt_card"])
+        try:
+            _fill_prompt(prompt_card.prompt, "", "", "", "", "")
+        except (KeyError, IndexError, ValueError) as exc:
+            raise ConfigError(
+                path,
+                f"prompt_card.prompt has an unknown placeholder or stray brace: {exc}. "
+                "Its placeholders are {tagset_title}, {tagset_identifier}, "
+                "{tagset_url}, {problems_url} and {base_url}; write a literal "
+                "brace as {{ or }}.",
+            )
+
     return Config(
+        base_url=config["base_url"],
+        prompt_card=prompt_card,
         description=config["description"],
         tagsets=tagsets,
         badges=badges,

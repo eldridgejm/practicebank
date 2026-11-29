@@ -41,6 +41,21 @@ class Badge(typing.NamedTuple):
     filter_label: typing.Optional[str] = None
 
 
+class PromptCard(typing.NamedTuple):
+    """A card at the top of each tagset page with a prompt to copy.
+
+    ``prompt`` is a template: ``{tagset_title}``, ``{tagset_identifier}``,
+    ``{tagset_url}``, ``{problems_url}`` and ``{base_url}`` are filled in for
+    each tagset page.
+
+    """
+
+    prompt: str
+    title: typing.Optional[str] = None
+    text: typing.Optional[str] = None
+    button_label: str = "Copy"
+
+
 class Config(typing.NamedTuple):
     """A configuration for a :class:`PracticeBank`."""
 
@@ -48,6 +63,10 @@ class Config(typing.NamedTuple):
     tagsets: typing.Mapping[str, TagSet]
     badges: typing.Sequence[Badge] = ()
     default_code_language: typing.Optional[str] = None
+    # the URL at which the built site is served, for absolute URLs in
+    # problems.json and in the prompt card
+    base_url: typing.Optional[str] = None
+    prompt_card: typing.Optional[PromptCard] = None
 
 
 class PracticeBank(typing.NamedTuple):

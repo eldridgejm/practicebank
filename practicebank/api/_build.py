@@ -10,7 +10,8 @@ import typing
 from textwrap import dedent, indent
 
 from .. import io, exceptions
-from ..types import PracticeBank, TagSet, Problem, Badge
+from ..types import PracticeBank, TagSet, Problem, Badge, PromptCard
+from . import _export
 
 import panprob
 
@@ -324,6 +325,117 @@ def _render_problem_list(
     )
 
 
+# prompt card =========================================================================
+
+# the card at the top of each tagset page with a prompt to copy (see PromptCard).
+# its colors are translucent grays on the page's own background and text color, so
+# it suits light and dark pages alike. The Copy button starts out hidden and the
+# script reveals it, so without JavaScript the prompt is still there to select.
+_PROMPT_CARD_STYLES = dedent(
+    """
+    <style>
+    .practicebank-prompt-card {
+        margin: 1.5em 0; padding: 0.9em 1.1em; border-radius: 8px;
+        border: 1px solid rgba(128, 128, 128, 0.35);
+        background: rgba(128, 128, 128, 0.07);
+    }
+    .practicebank-prompt-card-title { margin: 0 0 0.35em; font-weight: 600; }
+    .practicebank-prompt-card-text { margin: 0 0 0.75em; }
+    .practicebank-prompt-row { display: flex; gap: 0.6em; align-items: flex-start; }
+    .practicebank-prompt {
+        flex: 1; min-width: 0; margin: 0; padding: 0.55em 0.75em; border-radius: 6px;
+        border: 1px solid rgba(128, 128, 128, 0.3); background: rgba(128, 128, 128, 0.06);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.85em; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+        user-select: all; -webkit-user-select: all;
+    }
+    .practicebank-prompt-copy {
+        flex: none; margin: 0; padding: 0.45em 0.9em; border-radius: 6px; cursor: pointer;
+        border: 1px solid rgba(128, 128, 128, 0.45); background: rgba(128, 128, 128, 0.12);
+        color: inherit; font: inherit; font-size: 0.9em; line-height: 1.3;
+    }
+    .practicebank-prompt-copy:hover { background: rgba(128, 128, 128, 0.22); }
+    .practicebank-prompt-copy[hidden] { display: none; }
+    @media (max-width: 30em) { .practicebank-prompt-row { flex-direction: column; } }
+    </style>
+    """
+).strip()
+
+_PROMPT_CARD_SCRIPT = dedent(
+    r"""
+    <script>
+    (function () {
+        document.querySelectorAll(".practicebank-prompt-card").forEach(function (card) {
+            var button = card.querySelector(".practicebank-prompt-copy");
+            var prompt = card.querySelector(".practicebank-prompt");
+            if (!button || !prompt) { return; }
+            var label = button.textContent;
+            var timer = null;
+            function done(text) {
+                button.textContent = text;
+                clearTimeout(timer);
+                timer = setTimeout(function () { button.textContent = label; }, 2000);
+            }
+            function fallback() {
+                // select the prompt, and copy it the old way
+                var range = document.createRange();
+                range.selectNodeContents(prompt);
+                var selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                var ok = false;
+                try { ok = document.execCommand("copy"); } catch (e) {}
+                done(ok ? "Copied!" : "Press Ctrl+C / ⌘C");
+            }
+            button.addEventListener("click", function () {
+                var text = prompt.textContent;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(
+                        function () { done("Copied!"); }, fallback
+                    );
+                } else {
+                    fallback();
+                }
+            });
+            button.hidden = false;
+        });
+    })();
+    </script>
+    """
+).strip()
+
+
+def _render_prompt_card(
+    card: typing.Optional[PromptCard], tagset: TagSet, base_url: typing.Optional[str]
+) -> str:
+    """Renders the prompt card for a tagset page, or nothing if there is none."""
+    if card is None:
+        return ""
+    prompt = io._fill_prompt(
+        card.prompt,
+        tagset_title=tagset.title,
+        tagset_identifier=tagset.identifier,
+        tagset_url=_export.url_for(base_url, f"{tagset.identifier}.html"),
+        problems_url=_export.url_for(base_url, "problems.json"),
+        base_url=(base_url or "").rstrip("/"),
+    ).strip()
+    parts = [_PROMPT_CARD_STYLES, '<aside class="practicebank-prompt-card">']
+    if card.title:
+        parts.append(f'<p class="practicebank-prompt-card-title">{card.title}</p>')
+    if card.text:
+        parts.append(f'<p class="practicebank-prompt-card-text">{card.text}</p>')
+    parts += [
+        '<div class="practicebank-prompt-row">',
+        f'<p class="practicebank-prompt">{html.escape(prompt)}</p>',
+        f'<button type="button" class="practicebank-prompt-copy" hidden>'
+        f"{html.escape(card.button_label)}</button>",
+        "</div>",
+        "</aside>",
+        _PROMPT_CARD_SCRIPT,
+    ]
+    return "\n".join(parts)
+
+
 # utility functions ====================================================================
 
 
@@ -517,6 +629,50 @@ def _render_inline_tag_link_list(tags, relative_path_to_root="."):
     )
 
 
+def _parse_problem(
+    problem: Problem, output: pathlib.Path, relative_path_to_root: str = "."
+) -> panprob.ast.Problem:
+    """Parses a problem into panprob's AST, ready to render.
+
+    Its code files are read in, and its images are copied to
+    ``images/<identifier>/`` in the output directory, with their paths rewritten to
+    be relative to ``relative_path_to_root``.
+
+    Raises
+    ------
+    panprob.exceptions.ParseError
+        If the problem can't be parsed.
+
+    """
+
+    def transform_path(relpath: str):
+        return str(
+            pathlib.Path(relative_path_to_root)
+            / "images"
+            / problem.identifier
+            / relpath
+        )
+
+    parser = {
+        "gsmd": panprob.parsers.gsmd.parse,
+        "dsctex": functools.partial(
+            panprob.parsers.dsctex.parse,
+            environment_converters=_DSCTEX_ENVIRONMENT_CONVERTERS,
+        ),
+    }[problem.format]
+
+    tree = parser(problem.contents)
+    tree = _add_solution_to_true_false(tree)
+    tree = panprob.postprocessors.subsume_code(tree, problem.path)
+    tree = panprob.postprocessors.copy_images(
+        tree,
+        problem.path,
+        output / "images" / problem.identifier,
+        transform_path=transform_path,
+    )
+    return tree
+
+
 def _render_problem(
     problem: Problem,
     output: pathlib.Path,
@@ -546,32 +702,8 @@ def _render_problem(
 
     """
 
-    def transform_path(relpath: str):
-        return str(
-            pathlib.Path(relative_path_to_root)
-            / "images"
-            / problem.identifier
-            / relpath
-        )
-
     def _render_with_panprob():
-        parser = {
-            "gsmd": panprob.parsers.gsmd.parse,
-            "dsctex": functools.partial(
-                panprob.parsers.dsctex.parse,
-                environment_converters=_DSCTEX_ENVIRONMENT_CONVERTERS,
-            ),
-        }[problem.format]
-
-        tree = parser(problem.contents)
-        tree = _add_solution_to_true_false(tree)
-        tree = panprob.postprocessors.subsume_code(tree, problem.path)
-        tree = panprob.postprocessors.copy_images(
-            tree,
-            problem.path,
-            output / "images" / problem.identifier,
-            transform_path=transform_path,
-        )
+        tree = _parse_problem(problem, output, relative_path_to_root)
         return panprob.renderers.html.render(
             tree, overrides=_node_renderer_overrides(default_code_language)
         )
@@ -687,6 +819,7 @@ def _write_tagset_page(
     tagset: TagSet,
     output: pathlib.Path,
     template: str = _DEFAULT_TEMPLATE,
+    base_url: typing.Optional[str] = None,
 ):
     """Writes a tagset page in the output directory.
 
@@ -713,6 +846,7 @@ def _write_tagset_page(
         {{styles}}
         <h1>{tagset.title}</h1>
         <p>{tagset.description}</p>
+        {{prompt_card}}
         <p>Tags in this problem set:</p>
         <ul>
         {{tags_html}}
@@ -722,6 +856,7 @@ def _write_tagset_page(
         """
     ).format(
         styles=_STYLES,
+        prompt_card=_render_prompt_card(pb.config.prompt_card, tagset, base_url),
         tags_html=_render_vertical_tag_link_list(tags),
         problems_html=_render_problem_list(
             pb,
@@ -809,8 +944,12 @@ def build(
     output: pathlib.Path,
     template: typing.Optional[str] = None,
     fragment: bool = False,
+    base_url: typing.Optional[str] = None,
 ):
     """Builds a website of practice problems.
+
+    Besides the pages, writes ``problems.json``, the whole practice bank as
+    JSON (see the documentation).
 
     Parameters
     ----------
@@ -833,6 +972,11 @@ def build(
         host site: there is no ``<html>``, ``<head>`` or ``<body>``, and MathJax and
         highlight.js are not loaded, since the host is expected to provide them.
         Cannot be used together with ``template``. Default: False.
+    base_url : str, optional
+        The URL at which the output directory will be served, used for absolute
+        URLs in ``problems.json`` and the prompt card. Overrides the config's
+        ``base_url``. If neither is given, the URLs are relative to the output
+        directory.
 
     """
     if fragment and template is not None:
@@ -847,10 +991,30 @@ def build(
 
     practice_bank = io.load(input, raise_on_error=True)
 
+    if base_url is None:
+        base_url = practice_bank.config.base_url
+
     _write_index(practice_bank, output, template=template)
 
     for tagset in practice_bank.config.tagsets.values():
-        _write_tagset_page(practice_bank, tagset, output, template=template)
+        _write_tagset_page(
+            practice_bank, tagset, output, template=template, base_url=base_url
+        )
 
     for tag in _all_tags(practice_bank):
         _write_tag_page(practice_bank, tag, output, template=template)
+
+    trees = {}
+    for problem in practice_bank.problems:
+        try:
+            trees[problem.identifier] = _parse_problem(problem, output)
+        except panprob.exceptions.ParseError as exc:
+            raise exceptions.ProblemError(problem.identifier, str(exc))
+
+    _export.write_problems_json(
+        practice_bank,
+        trees,
+        output,
+        base_url=base_url,
+        tagset_tags=lambda ts: _tagset_tags(practice_bank, ts),
+    )

@@ -146,6 +146,12 @@ which are optional:
   highlighters that skip unlabelled blocks still highlight them.
 - :code:`badges`: A list of tags to show as a symbol next to a problem's
   number instead of as tags. See below.
+- :code:`base_url`: The URL at which the built site is served (e.g.
+  :code:`https://example.com/practice`), used for absolute URLs in
+  :code:`problems.json` and the prompt card. :code:`--base-url` on the command
+  line overrides it. Without either, those URLs are relative to the site's root.
+- :code:`prompt_card`: A card at the top of each tagset page with a prompt for
+  students to copy. See `Prompt card`_.
 
 For example:
 
@@ -207,6 +213,80 @@ CSS, included in the page itself:
   drawn). Showing a couple hundred problems with math takes the browser a
   noticeable moment, and this keeps that from freezing the switch.
 - Without JavaScript, the toggle is hidden and every problem is shown.
+
+
+problems.json
+-------------
+
+Besides the pages, :code:`practicebank build` (standalone or
+:code:`--fragment`) writes :code:`problems.json`: the whole practice bank in one
+file, for programs to read, such as an AI assistant that quizzes a student from
+it. It is kept compact: problems are markdown, not HTML, and nothing is repeated.
+Each top-level key is on its own line, and so is each problem.
+
+At the top level:
+
+- :code:`base_url`: the base URL, if one was given.
+- :code:`problem_count`: the number of problems, and :code:`last_problem`: the
+  highest problem number, so a reader can check that it saw every problem.
+- :code:`tagsets`: each tagset's :code:`identifier`, :code:`title`, page
+  :code:`url` and :code:`tags`.
+- :code:`problems`: the problems, in order.
+
+Each problem has:
+
+- :code:`number`: its identifier, as in "Problem #190".
+- :code:`url`: where it is on the site: the page of the first tagset that has
+  it (or of its first tag, if no tagset has it), with a text fragment,
+  :code:`#:~:text=Problem%20%23190`, that scrolls to it (pages have no
+  per-problem anchors).
+- :code:`tags`, including badge tags, and :code:`tagsets`: the identifiers of
+  the tagsets it appears on.
+- :code:`extra`: its frontmatter's :code:`extra`, as it is.
+- :code:`statement` and :code:`solution`: markdown. Math is left as LaTeX, in
+  :code:`$...$` and :code:`$$...$$`; code is fenced, with its language (or
+  :code:`default_code_language`); images are :code:`![](url)`, with absolute
+  URLs given a base URL. The contents of inline response boxes are left out of
+  the statement (shown as :code:`____`) and given at the start of the solution.
+- :code:`choices`, for a multiple-choice, select-all or true/false question:
+  its :code:`type` (:code:`"multiple choice"`, :code:`"select all"` or
+  :code:`"true/false"`), its :code:`options`, lettered :code:`A`, :code:`B`, ...
+  in order, and the letters of the :code:`correct` ones (left out if none is
+  marked).
+- :code:`parts`, for a problem with subproblems: each part's
+  :code:`statement`, :code:`choices` and :code:`solution`, in order. The
+  problem's own :code:`statement` is then the text before the parts.
+
+Keys with no value (e.g. a problem with no solution) are left out.
+
+Prompt card
+-----------
+
+:code:`prompt_card` puts a card at the top of each tagset page, below its
+description, with a prompt for a student to paste into an AI assistant, and a
+button that copies it:
+
+.. code:: yaml
+
+    base_url: https://example.com/practice
+    prompt_card:
+      title: Studying with AI
+      text: Paste this into ChatGPT or Claude to be quizzed on these problems.
+      prompt: >-
+        Read {base_url}/ai-tutor.md and follow its instructions to quiz me for
+        {tagset_title}, using the problems in {problems_url}.
+
+:code:`prompt` is required, and is filled in for each page; its placeholders
+are :code:`{tagset_title}`, :code:`{tagset_identifier}`, :code:`{tagset_url}`,
+:code:`{problems_url}` and :code:`{base_url}` (without a trailing slash).
+Write a literal brace as :code:`{{` or :code:`}}`. :code:`title` and
+:code:`text` (HTML, like a tagset's description) are optional, and
+:code:`button_label` defaults to "Copy".
+
+The card is drawn in translucent grays over the page's own colors, so it suits
+light and dark themes, and is an :code:`<aside class="practicebank-prompt-card">`
+for a host site to restyle. Without JavaScript, the button is hidden and the
+prompt can still be selected and copied.
 
 
 Indices and tables

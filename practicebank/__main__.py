@@ -42,6 +42,15 @@ def _setup_build_parser(subparsers):
         ),
     )
 
+    subparser.add_argument(
+        "--base-url",
+        help=(
+            "The URL at which the output directory will be served, for absolute URLs "
+            "in problems.json and the prompt card. Overrides base_url in "
+            "practicebank.yaml."
+        ),
+    )
+
     subparser.set_defaults(command=_build)
 
 
@@ -54,7 +63,13 @@ def _build(args):
 
     try:
         rich.print("[bold]Building practicebank website...[/bold]")
-        build(args.input, args.output, template=template, fragment=args.fragment)
+        build(
+            args.input,
+            args.output,
+            template=template,
+            fragment=args.fragment,
+            base_url=args.base_url,
+        )
         rich.print("[bold green]Done![/bold green]")
     except exceptions.Error as exc:
         rich.print(f"[bold red]Error:[/bold red] {exc}")
