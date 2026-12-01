@@ -148,12 +148,17 @@ which are optional:
 - :code:`tagsets`: A list of problem sets, each of which gets its own page
   listing every problem with one of its tags. Each has an :code:`identifier`
   (the page's file name), a :code:`title`, a :code:`description`, and
-  :code:`tags`: a list of tags, or :code:`__ALL__` for every tag.
+  :code:`tags`: a list of tags, or :code:`__ALL__` for every tag. A problem
+  is in the set if it has any of these tags. See `Tagsets and listed tags`_.
 - :code:`default_code_language`: The language given to code blocks that
   don't name one (e.g., a Markdown fence with no language), so that syntax
   highlighters that skip unlabelled blocks still highlight them.
 - :code:`badges`: A list of tags to show as a symbol next to a problem's
-  number instead of as tags. See below.
+  number instead of as tags. See `Badges`_.
+- :code:`unlisted_tags`: A list of tag patterns, with shell-style wildcards
+  (:code:`*`, :code:`?`, :code:`[...]`), for tags that are left out of lists
+  of tags, e.g. :code:`["lecture-*"]`. Defaults to :code:`[]`. See
+  `Tagsets and listed tags`_.
 - :code:`base_url`: The URL at which the built site is served (e.g.
   :code:`https://example.com/practice`), used for absolute URLs in
   :code:`problems.json` and the prompt card. :code:`--base-url` on the command
@@ -181,6 +186,41 @@ For example:
       - tag: hard
         symbol: "🌶️"
         title: "One of the hardest problems on past exams"
+
+Tagsets and listed tags
+~~~~~~~~~~~~~~~~~~~~~~~
+
+A tagset's :code:`tags` decide which problems it has: a problem is in the
+tagset if it has any of them (or the tagset is :code:`__ALL__`). The tags the
+tagset *lists*, though, under "Tags in this problem set:" on its page, under
+its heading on the index, and as its :code:`tags` in `problems.json`_, are the
+listed tags of the problems in it, sorted alphabetically. They needn't be the
+tags it is defined by, and a tag the tagset names that none of its problems has
+isn't listed.
+
+A tag is listed unless it is a badge's tag or matches one of the patterns in
+:code:`unlisted_tags`. Each problem's "Tags:" line shows only its listed tags.
+An unlisted tag still works everywhere else: it selects problems for tagsets,
+it gets its own page in :code:`tags/`, and it is among a problem's
+:code:`tags` in :code:`problems.json`.
+
+This lets a tagset be defined by tags that are exact but uninformative, while
+it lists the topics its problems cover. For example, a course can tag each
+problem with the lecture it belongs to, and define each exam by its lectures:
+
+.. code:: yaml
+
+    unlisted_tags: ["lecture-*"]
+    tagsets:
+      - identifier: midterm-01
+        title: Midterm 01
+        description: Practice for Midterm 01.
+        tags: [lecture-01, lecture-02, lecture-03, lecture-04]
+
+The Midterm 01 page then has exactly the problems from lectures 1 to 4, and
+lists their topics (say, "recursion" and "time complexity"), but not
+"lecture-01" to "lecture-04". Defining it by topics instead would also pull in
+later problems that touch one of those topics.
 
 Badges
 ~~~~~~
@@ -246,7 +286,8 @@ At the top level:
 - :code:`problem_count`: the number of problems, and :code:`last_problem`: the
   highest problem number, so a reader can check that it saw every problem.
 - :code:`tagsets`: each tagset's :code:`identifier`, :code:`title`, page
-  :code:`url` and :code:`tags`.
+  :code:`url` and :code:`tags`: the tags it lists (see
+  `Tagsets and listed tags`_).
 - :code:`problems`: the problems, in order.
 
 Each problem has:
@@ -256,7 +297,7 @@ Each problem has:
   it (or of its first tag, if no tagset has it), with a text fragment,
   :code:`#:~:text=Problem%20%23190`, that scrolls to it (pages have no
   per-problem anchors).
-- :code:`tags`, including badge tags, and :code:`tagsets`: the identifiers of
+- :code:`tags`, including badge and unlisted tags, and :code:`tagsets`: the identifiers of
   the tagsets it appears on.
 - :code:`main_skills` and :code:`supporting_skills`: the skills it tests, from
   its frontmatter.

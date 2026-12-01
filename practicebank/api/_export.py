@@ -8,12 +8,14 @@ configuration's ``export_extra`` is true. Each problem is written on its own lin
 
 """
 
+import functools
 import json
 import pathlib
 import typing
 import urllib.parse
 
 from ..types import PracticeBank, Problem, TagSet
+from . import _tagsets
 
 # the problem's number, as its heading on a page shows it ("Problem #190"), as a
 # text fragment, so that a link scrolls to the problem. pages have no per-problem
@@ -50,7 +52,7 @@ def tagsets_of(pb: PracticeBank, problem: Problem) -> typing.List[str]:
     return [
         ts.identifier
         for ts in pb.config.tagsets.values()
-        if ts.tags == "__ALL__" or problem.tags.intersection(ts.tags)
+        if _tagsets.in_tagset(pb, ts, problem)
     ]
 
 
@@ -120,7 +122,8 @@ def write_problems_json(
         The URL at which the output directory is served. URLs in the export are
         absolute if it is given, and relative to the output directory otherwise.
     tagset_tags : Callable[[TagSet], list[str]]
-        Gives the tags of a tagset.
+        Gives the tags a tagset lists. Defaults to the listed tags of its
+        problems.
 
     Returns
     -------
@@ -142,7 +145,7 @@ def write_problems_json(
                 "identifier": ts.identifier,
                 "title": ts.title,
                 "url": url_for(base_url, _tagset_page(ts)),
-                "tags": tagset_tags(ts) if tagset_tags else sorted(ts.tags),
+                "tags": (tagset_tags or functools.partial(_tagsets.tagset_tags, pb))(ts),
             }
             for ts in pb.config.tagsets.values()
         ],

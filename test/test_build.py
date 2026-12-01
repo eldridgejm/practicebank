@@ -523,3 +523,178 @@ def test_correct_choices_are_marked(tmpdir):
     assert '<div class="choice"><label><input name="choice" class="choice" type="radio" /><p>Bubble sort</p>' in html
     assert html.count('type="checkbox"') == 3
     assert html.count("data-correct") == 3
+
+
+# unlisted tags ------------------------------------------------------------------------
+
+
+@fixture()
+def by_lecture(tmpdir):
+    """A practicebank whose tagsets are defined by lecture tags, which are unlisted."""
+    root = pathlib.Path(tmpdir) / "by_lecture"
+    example = Example(root)
+
+    example.write_config(
+        {
+            "unlisted_tags": ["lecture-*"],
+            "tagsets": [
+                {
+                    "identifier": "midterm-01",
+                    "title": "Midterm 01",
+                    "description": "Midterm 01.",
+                    "tags": ["lecture-01", "lecture-02"],
+                },
+                {
+                    "identifier": "midterm-02",
+                    "title": "Midterm 02",
+                    "description": "Midterm 02.",
+                    "tags": ["lecture-03"],
+                },
+                {
+                    "identifier": "all",
+                    "title": "All",
+                    "description": "All.",
+                    "tags": "__ALL__",
+                },
+            ],
+            "badges": [{"tag": "hard", "symbol": "🌶️"}],
+        }
+    )
+
+    example.write_problem(
+        "01", "gsmd", "---\ntags: [lecture-01, recursion, hard]\n---\nOne."
+    )
+    example.write_problem(
+        "02", "gsmd", "---\ntags: [lecture-02, time complexity]\n---\nTwo."
+    )
+    # a later lecture, with a topic that midterm 01 also covers
+    example.write_problem(
+        "03", "gsmd", "---\ntags: [lecture-03, graphs, time complexity]\n---\nThree."
+    )
+    # only an unlisted tag
+    example.write_problem("04", "gsmd", "---\ntags: [lecture-03]\n---\nFour.")
+
+    return root
+
+
+def _listed_tags(page: str) -> list[str]:
+    """The tags in a tagset page's "Tags in this problem set:" list."""
+    start = page.index("Tags in this problem set:")
+    end = page.index("</ul>", start)
+    import re
+
+    return re.findall(r"<li><a href='[^']*'>([^<]*)</a></li>", page[start:end])
+
+
+def test_tagset_lists_the_listed_tags_of_its_problems(by_lecture, tmpdir):
+    out = pathlib.Path(tmpdir / "out")
+    build(by_lecture, out)
+
+    assert _listed_tags((out / "midterm-01.html").read_text()) == [
+        "recursion",
+        "time complexity",
+    ]
+    assert _listed_tags((out / "midterm-02.html").read_text()) == [
+        "graphs",
+        "time complexity",
+    ]
+    # __ALL__ lists every listed tag
+    assert _listed_tags((out / "all.html").read_text()) == [
+        "graphs",
+        "recursion",
+        "time complexity",
+    ]
+
+
+def test_unlisted_and_badge_tags_are_not_listed(by_lecture, tmpdir):
+    out = pathlib.Path(tmpdir / "out")
+    build(by_lecture, out)
+
+    for page in ["index.html", "midterm-01.html", "midterm-02.html", "all.html"]:
+        html = (out / page).read_text()
+        assert "lecture-0" not in html
+        assert "tags/hard.html" not in html
+
+    # the index lists each tagset's tags the same way
+    index = (out / "index.html").read_text()
+    assert "tags/recursion.html" in index and "tags/graphs.html" in index
+
+
+def test_unlisted_tags_select_problems_as_before(by_lecture, tmpdir):
+    out = pathlib.Path(tmpdir / "out")
+    build(by_lecture, out)
+
+    midterm_01 = (out / "midterm-01.html").read_text()
+    assert "Problem #01" in midterm_01 and "Problem #02" in midterm_01
+    # problem 03 shares "time complexity" with problem 02, but isn't in midterm 01
+    assert "Problem #03" not in midterm_01
+    assert "Problem #04" not in midterm_01
+
+    midterm_02 = (out / "midterm-02.html").read_text()
+    assert "Problem #03" in midterm_02 and "Problem #04" in midterm_02
+    assert "Problem #01" not in midterm_02
+
+
+def test_unlisted_tags_are_hidden_from_problem_tags_line_but_have_tag_pages(
+    by_lecture, tmpdir
+):
+    out = pathlib.Path(tmpdir / "out")
+    build(by_lecture, out)
+
+    page = (out / "all.html").read_text()
+    three = _problem_html(page, "03")
+    assert (
+        "Tags: <a href='./tags/graphs.html'>graphs</a>, "
+        "<a href='./tags/time complexity.html'>time complexity</a></p>"
+    ) in three
+    # a problem whose only tag is unlisted has no "Tags:" line
+    assert "Tags:" not in _problem_html(page, "04")
+
+    for lecture in ["lecture-01", "lecture-02", "lecture-03"]:
+        assert (out / "tags" / f"{lecture}.html").exists()
+    lecture_03 = (out / "tags" / "lecture-03.html").read_text()
+    assert "Problem #03" in lecture_03 and "Problem #04" in lecture_03
+    assert "lecture-03.html'>" not in lecture_03
+
+    assert not (out / "tags" / "hard.html").exists()
+
+
+def test_wildcards_match_whole_tags(tmpdir):
+    root = pathlib.Path(tmpdir) / "wild"
+    example = Example(root)
+    example.write_config(
+        {
+            "unlisted_tags": ["lecture-?", "week*", "exact"],
+            "tagsets": [
+                {"identifier": "all", "title": "All", "description": "", "tags": "__ALL__"}
+            ],
+        }
+    )
+    example.write_problem(
+        "01",
+        "gsmd",
+        "---\ntags: [lecture-1, lecture-10, week 3, exact, exactly, my week]\n---\nOne.",
+    )
+    out = pathlib.Path(tmpdir / "out")
+    build(root, out)
+
+    assert _listed_tags((out / "all.html").read_text()) == [
+        "exactly",
+        "lecture-10",
+        "my week",
+    ]
+
+
+def test_no_unlisted_tags_by_default(example_1, tmpdir):
+    out = pathlib.Path(tmpdir / "out")
+    build(example_1, out)
+
+    # a tagset lists its problems' tags, not the tags it is defined by:
+    # midterm 02 is defined by [graph search, graph theory], but only problem 01
+    # (graph theory) has either
+    assert _listed_tags((out / "midterm02.html").read_text()) == ["graph theory"]
+    assert _listed_tags((out / "midterm01.html").read_text()) == [
+        "asymptotic notation",
+        "recursion",
+        "time complexity",
+    ]

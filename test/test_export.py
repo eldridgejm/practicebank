@@ -327,3 +327,38 @@ def test_prompt_card_with_unknown_placeholder_is_a_config_error(tmpdir):
     root = _bank_with_card(tmpdir, {"prompt": "Quiz me on {topic}."})
     with raises(exceptions.ConfigError):
         build(root, pathlib.Path(tmpdir / "out"))
+
+
+def test_tagset_tags_are_the_listed_tags_of_its_problems(tmpdir):
+    root = pathlib.Path(tmpdir) / "bank"
+    example = Example(root)
+    example.write_config(
+        {
+            "unlisted_tags": ["lecture-*"],
+            "badges": [{"tag": "hard", "symbol": "🌶️"}],
+            "tagsets": [
+                {
+                    "identifier": "midterm-01",
+                    "title": "Midterm 01",
+                    "description": "",
+                    "tags": ["lecture-01"],
+                },
+                {"identifier": "all", "title": "All", "description": "", "tags": "__ALL__"},
+            ],
+        }
+    )
+    example.write_problem("01", "gsmd", "---\ntags: [lecture-01, recursion, hard]\n---\n1.")
+    example.write_problem("02", "gsmd", "---\ntags: [lecture-02, sorting]\n---\n2.")
+
+    out = pathlib.Path(tmpdir / "out")
+    build(root, out)
+    data = _load(out)
+
+    assert [ts["tags"] for ts in data["tagsets"]] == [
+        ["recursion"],
+        ["recursion", "sorting"],
+    ]
+    # a problem's own tags still include unlisted and badge tags
+    assert data["problems"][0]["tags"] == ["hard", "lecture-01", "recursion"]
+    assert data["problems"][0]["tagsets"] == ["midterm-01", "all"]
+    assert data["problems"][1]["tagsets"] == ["all"]

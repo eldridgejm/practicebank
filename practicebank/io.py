@@ -154,6 +154,11 @@ def _load_config(path: pathlib.Path) -> Config:
                 "default": {},
                 "element_schema": {"type": "any"},
             },
+            "unlisted_tags": {
+                "type": "list",
+                "default": [],
+                "element_schema": {"type": "string"},
+            },
             "badges": {
                 "type": "list",
                 "default": [],
@@ -231,6 +236,7 @@ def _load_config(path: pathlib.Path) -> Config:
         description=config["description"],
         tagsets=tagsets,
         badges=badges,
+        unlisted_tags=tuple(config["unlisted_tags"]),
         default_code_language=config["default_code_language"],
     )
 

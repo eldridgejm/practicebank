@@ -11,7 +11,7 @@ from textwrap import dedent, indent
 
 from .. import io, exceptions
 from ..types import PracticeBank, TagSet, Problem, Badge, PromptCard
-from . import _export, _markdown
+from . import _export, _markdown, _tagsets
 
 import panprob
 
@@ -528,28 +528,17 @@ def _render_prompt_card(
 # utility functions ====================================================================
 
 
-def _badge_tags(pb: PracticeBank) -> set[str]:
-    """Returns the set of tags that are configured as badges."""
-    return {badge.tag for badge in pb.config.badges}
-
-
 def _all_tags(pb: PracticeBank) -> list[str]:
     """Returns a list of all tags in the practice bank, sorted alphabetically.
 
-    Tags configured as badges are not included.
+    Tags configured as badges are not included; unlisted tags are, since they
+    still get tag pages.
 
     """
     tags = set()
     for problem in pb.problems:
         tags.update(problem.tags)
-    return sorted(tags - _badge_tags(pb))
-
-
-def _tagset_tags(pb: PracticeBank, tagset: TagSet) -> list[str]:
-    """Returns the tags in a tagset, sorted, without any badge tags."""
-    if tagset.tags == "__ALL__":
-        return _all_tags(pb)
-    return sorted(set(tagset.tags) - _badge_tags(pb))
+    return sorted(tags - _tagsets.badge_tags(pb))
 
 
 # AST posprocessors ====================================================================
@@ -793,6 +782,7 @@ def _render_problem(
     relative_path_to_root=".",
     badges: typing.Sequence[Badge] = (),
     default_code_language: typing.Optional[str] = None,
+    unlisted_tags: typing.Sequence[str] = (),
 ) -> str:
     """Renders a problem as HTML.
 
@@ -808,6 +798,8 @@ def _render_problem(
     badges : Sequence[Badge], optional
         The configured badges. A badge's tag is shown as its symbol after the
         problem's number instead of in the list of tags.
+    unlisted_tags : Sequence[str], optional
+        Patterns (shell-style wildcards) of tags left out of the list of tags.
 
     Returns
     -------
@@ -828,7 +820,11 @@ def _render_problem(
         raise exceptions.ProblemError(problem.identifier, str(exc))
 
     own_badges = [b for b in badges if b.tag in problem.tags]
-    tags = sorted(problem.tags - {b.tag for b in badges})
+    tags = sorted(
+        tag
+        for tag in problem.tags - {b.tag for b in badges}
+        if not _tagsets.matches_unlisted(tag, unlisted_tags)
+    )
 
     heading = f"Problem #{problem.identifier}"
     for badge in own_badges:
@@ -890,7 +886,7 @@ def _write_index(
     """
 
     def _tagset_section_html(ts: TagSet) -> str:
-        tags = _tagset_tags(pb, ts)
+        tags = _tagsets.tagset_tags(pb, ts)
 
         tags_html = _render_vertical_tag_link_list(tags, relative_path_to_root=".")
 
@@ -953,7 +949,7 @@ def _write_tagset_page(
           root of the website.
 
     """
-    tags = _tagset_tags(pb, tagset)
+    tags = _tagsets.tagset_tags(pb, tagset)
 
     body = dedent(
         f"""
@@ -980,9 +976,9 @@ def _write_tagset_page(
                     output,
                     badges=pb.config.badges,
                     default_code_language=pb.config.default_code_language,
+                    unlisted_tags=pb.config.unlisted_tags,
                 )
-                for problem in pb.problems
-                if problem.tags.intersection(tags) or tagset.tags == "__ALL__"
+                for problem in _tagsets.problems_in(pb, tagset)
             ],
             noun="set",
         ),
@@ -1034,6 +1030,7 @@ def _write_tag_page(
                     relative_path_to_root="..",
                     badges=pb.config.badges,
                     default_code_language=pb.config.default_code_language,
+                    unlisted_tags=pb.config.unlisted_tags,
                 )
                 for problem in pb.problems
                 if tag in problem.tags
@@ -1142,5 +1139,5 @@ def build(
         practice_bank,
         output,
         base_url=base_url,
-        tagset_tags=lambda ts: _tagset_tags(practice_bank, ts),
+        tagset_tags=lambda ts: _tagsets.tagset_tags(practice_bank, ts),
     )

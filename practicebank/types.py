@@ -78,6 +78,9 @@ class Config(typing.NamedTuple):
     # whether to write each problem as a markdown file, problems/<identifier>.md
     problem_files: bool = False
     prompt_card: typing.Optional[PromptCard] = None
+    # patterns (shell-style wildcards) of tags that are left out of lists of
+    # tags, but still select problems for tagsets and get tag pages
+    unlisted_tags: typing.Sequence[str] = ()
 
 
 class PracticeBank(typing.NamedTuple):
