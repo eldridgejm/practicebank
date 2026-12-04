@@ -6,7 +6,7 @@ import pathlib
 import typing
 import yaml
 
-import dictconfig
+import smartconfig
 
 from .types import PracticeBank, Config, TagSet, Problem, Badge, PromptCard
 from .exceptions import Error, ConfigError, ProblemError
@@ -51,8 +51,8 @@ def _make_tagset(tagset: dict) -> TagSet:
     }
 
     try:
-        tagset = dictconfig.resolve(tagset, schema)
-    except dictconfig.exceptions.ResolutionError as exc:
+        tagset = smartconfig.resolve(tagset, schema)
+    except smartconfig.exceptions.ResolutionError as exc:
         raise ConfigError(None, str(exc))
 
     if isinstance(tagset["tags"], str):
@@ -71,8 +71,8 @@ def _make_tagset(tagset: dict) -> TagSet:
         }
 
         try:
-            tags = set(dictconfig.resolve(tagset["tags"], tags_schema))
-        except dictconfig.exceptions.ResolutionError as exc:
+            tags = set(smartconfig.resolve(tagset["tags"], tags_schema))
+        except smartconfig.exceptions.ResolutionError as exc:
             raise ConfigError(None, str(exc))
 
     return TagSet(
@@ -151,7 +151,7 @@ def _load_config(path: pathlib.Path) -> Config:
             },
             "tagsets": {
                 "type": "list",
-                "default": {},
+                "default": [],
                 "element_schema": {"type": "any"},
             },
             "unlisted_tags": {
@@ -188,8 +188,8 @@ def _load_config(path: pathlib.Path) -> Config:
         config = yaml.safe_load(fileob)
 
     try:
-        config = dictconfig.resolve(config, schema)
-    except dictconfig.exceptions.ResolutionError as exc:
+        config = smartconfig.resolve(config, schema)
+    except smartconfig.exceptions.ResolutionError as exc:
         raise ConfigError(path, str(exc))
 
     try:
@@ -248,13 +248,13 @@ def _read_problem_metadata(metadata: str) -> dict:
     """Reads a YAML frontmatter string and returns a dictionary of the metadata.
 
     The YAML is validated and defaults are applied. If the YAML is invalid,
-    a dictconfig.exceptions.ResolutionError is raised.
+    a smartconfig.exceptions.ResolutionError is raised.
 
     The top-level key ``extra`` is reserved for metadata that practicebank
     ignores (other tools may store whatever they like there). Its value must
     be a mapping (an empty ``extra:`` counts as ``{}``), but its contents are
     not validated, and are passed through as YAML parsed them: they are kept
-    away from dictconfig, which would otherwise interpolate ``${...}`` in
+    away from smartconfig, which would otherwise interpolate ``${...}`` in
     strings.
 
     Parameters
@@ -272,7 +272,7 @@ def _read_problem_metadata(metadata: str) -> dict:
     try:
         metadata = yaml.safe_load(metadata)
     except yaml.YAMLError as exc:
-        raise dictconfig.exceptions.ResolutionError(f"Invalid YAML. {exc}", ())
+        raise smartconfig.exceptions.ResolutionError(f"Invalid YAML. {exc}", ())
 
     extra = {}
     if isinstance(metadata, dict) and "extra" in metadata:
@@ -281,7 +281,7 @@ def _read_problem_metadata(metadata: str) -> dict:
         if extra is None:
             extra = {}
         elif not isinstance(extra, dict):
-            raise dictconfig.exceptions.ResolutionError(
+            raise smartconfig.exceptions.ResolutionError(
                 f"Expected a mapping, got {type(extra).__name__}.", ("extra",)
             )
 
@@ -313,7 +313,7 @@ def _read_problem_metadata(metadata: str) -> dict:
         },
     }
 
-    resolved = dictconfig.resolve(metadata, schema)
+    resolved = smartconfig.resolve(metadata, schema)
     resolved["extra"] = extra
     return resolved
 
@@ -367,7 +367,7 @@ def _load_dsctex_problem(problem_directory: pathlib.Path) -> Problem:
     if frontmatter:
         try:
             metadata = _read_problem_metadata(frontmatter)
-        except dictconfig.exceptions.ResolutionError as exc:
+        except smartconfig.exceptions.ResolutionError as exc:
             raise ProblemError(
                 problem_directory.name,
                 f"Issue with metadata. {str(exc)}",
@@ -441,7 +441,7 @@ def _load_gsmd_problem(problem_directory: pathlib.Path) -> Problem:
 
         try:
             metadata = _read_problem_metadata(frontmatter)
-        except dictconfig.exceptions.ResolutionError as exc:
+        except smartconfig.exceptions.ResolutionError as exc:
             raise ProblemError(
                 problem_directory.name,
                 f"File contains invalid YAML frontmatter. {exc}",

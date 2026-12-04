@@ -1,19 +1,19 @@
 {
   description = "Python package for creating banks of practice problems.";
 
-  inputs.nixpkgs.url = github:NixOS/nixpkgs/nixos-23.05;
+  inputs.nixpkgs.url = github:NixOS/nixpkgs/nixos-26.05;
 
   inputs.panprob.url = github:eldridgejm/panprob/0.1.7;
   inputs.panprob.inputs.nixpkgs.follows = "nixpkgs";
 
-  inputs.dictconfig.url = github:eldridgejm/dictconfig/master;
-  inputs.dictconfig.inputs.nixpkgs.follows = "nixpkgs";
+  # smartconfig has no flake; it is built below against this flake's nixpkgs
+  inputs.smartconfig = { url = github:eldridgejm/smartconfig/0.8.1; flake = false; };
 
   outputs = {
     self,
     nixpkgs,
     panprob,
-    dictconfig,
+    smartconfig,
   }: let
     supportedSystems = ["x86_64-linux" "x86_64-darwin" "aarch64-darwin"];
     forAllSystems = f: nixpkgs.lib.genAttrs supportedSystems (system: f system);
@@ -21,6 +21,16 @@
     practicebank = forAllSystems (
       system:
         with import nixpkgs {system = "${system}";};
+        let
+          smartconfig-pkg = python3Packages.buildPythonPackage {
+            pname = "smartconfig";
+            version = "0.8.1";
+            src = smartconfig;
+            pyproject = true;
+            build-system = [python3Packages.hatchling];
+            dependencies = [python3Packages.jinja2];
+          };
+        in
           python3Packages.buildPythonPackage rec {
             name = "practicebank";
             src = ./.;
@@ -28,7 +38,7 @@
               pyyaml
               rich
               panprob.defaultPackage.${system}
-              dictconfig.defaultPackage.${system}
+              smartconfig-pkg
             ];
             nativeBuildInputs = (with python3Packages; [pytest sphinx pip]) ++ [(python3Packages.sphinx-rtd-theme or python3Packages.sphinx_rtd_theme)];
             pyproject = true;

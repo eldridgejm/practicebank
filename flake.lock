@@ -1,38 +1,17 @@
 {
   "nodes": {
-    "dictconfig": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1790099271,
-        "narHash": "sha256-Q2iGgQxuGpJIsO4AVkUzhIp70uoFN+IpfKoFl9xGWI8=",
-        "owner": "eldridgejm",
-        "repo": "dictconfig",
-        "rev": "bc0de1315d1c0a233e0daeca5c178b07317d38c5",
-        "type": "github"
-      },
-      "original": {
-        "owner": "eldridgejm",
-        "ref": "master",
-        "repo": "dictconfig",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1700403855,
-        "narHash": "sha256-Q0Uzjik9kUTN9pd/kp52XJi5kletBhy29ctBlAG+III=",
+        "lastModified": 1796214477,
+        "narHash": "sha256-3bA0YD6HvigPzB3zsjIM2Q7KxflxFDV/+CqQG3n7F08=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "0c5678df521e1407884205fe3ce3cf1d7df297db",
+        "rev": "02c2b5b48355961ddce5bb2b7d5dd1a56449ed65",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-23.05",
+        "ref": "nixos-26.05",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -60,9 +39,26 @@
     },
     "root": {
       "inputs": {
-        "dictconfig": "dictconfig",
         "nixpkgs": "nixpkgs",
-        "panprob": "panprob"
+        "panprob": "panprob",
+        "smartconfig": "smartconfig"
+      }
+    },
+    "smartconfig": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795892382,
+        "narHash": "sha256-p7j2vZhzEKcHNzJRWyIioa4Gt7VRNn+W4JRU5MI90sQ=",
+        "owner": "eldridgejm",
+        "repo": "smartconfig",
+        "rev": "9ef756c5bde2cddc114793bfb5928370f0606d1a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "eldridgejm",
+        "ref": "0.8.1",
+        "repo": "smartconfig",
+        "type": "github"
       }
     }
   },
