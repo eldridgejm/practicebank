@@ -347,8 +347,8 @@ def test_tagset_tags_are_the_listed_tags_of_its_problems(tmpdir):
             ],
         }
     )
-    example.write_problem("01", "gsmd", "---\ntags: [lecture-01, recursion, hard]\n---\n1.")
-    example.write_problem("02", "gsmd", "---\ntags: [lecture-02, sorting]\n---\n2.")
+    example.write_problem("01", "gsmd", "---\ntags: [lecture-01, recursion, hard]\n---\nOne.")
+    example.write_problem("02", "gsmd", "---\ntags: [lecture-02, sorting]\n---\nTwo.")
 
     out = pathlib.Path(tmpdir / "out")
     build(root, out)
